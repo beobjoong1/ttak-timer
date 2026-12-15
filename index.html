@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF4C2">
+<meta name="description" content="남은 시간을 색과 목소리로 알려 주는 어린이 타이머와 시계">
+<title>똑딱 타이머</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+  :root { --bg: #FFF4C2; --ink: #24305E; --paper: #fff; --pick: #FFE07A; --hour: #2F7BFF; --min: #E8453C; }
+  @property --c { syntax: '<color>'; inherits: true; initial-value: #3CC46A; }
+  * { box-sizing: border-box; }
+  /* 빠른 두 번 탭에 화면이 커지거나, 아래로 쓸어 새로고침돼 타이머가 날아가지 않게 */
+  html, body { touch-action: manipulation; overscroll-behavior: none; }
+  body {
+    margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink);
+    font-family: Jua, system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: max(14px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 4px solid var(--hour); outline-offset: 3px; }
+  button:disabled { opacity: .35; cursor: default; }
+  main { flex: 1; display: grid; place-items: center; width: 100%; padding-top: 12px; }
+  section { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  section[hidden] { display: none; }
+  .panel { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+
+  .tabs { display: flex; background: var(--paper); border: 3px solid var(--ink); border-radius: 999px; padding: 4px; }
+  .tabs button { border: 0; background: none; border-radius: 999px; padding: 8px 26px; font-size: 20px; }
+  .tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+
+  .hint {
+    max-width: 360px; margin: 12px 0 0; padding: 10px 14px; border: 2px dashed var(--ink); border-radius: 14px;
+    background: var(--paper); font: 15px/1.5 system-ui, sans-serif; text-align: center;
+  }
+
+  /* 장난감처럼 두꺼운 테두리와 단단한 그림자. 남은 몫이 절반 아래면 노랑, 5분의 1 아래면 빨강. */
+  .dial {
+    position: relative; width: min(80vw, 46dvh, 400px); aspect-ratio: 1; border-radius: 50%;
+    background: var(--paper); border: 6px solid var(--ink); box-shadow: 0 8px 0 var(--ink);
+    container-type: inline-size; --c: #3CC46A; transition: --c .8s;
+  }
+  .dial[data-zone="soon"] { --c: #FFB020; }
+  .dial[data-zone="end"] { --c: #F0503C; }
+  .dial::before {
+    content: ""; position: absolute; inset: 3%; border-radius: 50%;
+    background: repeating-conic-gradient(from -1deg, var(--ink) 0 2deg, transparent 0 30deg);
+    mask: radial-gradient(closest-side, transparent 88%, #000 89%);
+  }
+  .disk {
+    position: absolute; inset: 11%; border-radius: 50%;
+    background: conic-gradient(transparent calc((1 - var(--p, 1)) * 1turn), var(--c) 0);
+  }
+  .knob { position: absolute; inset: 46%; border-radius: 50%; background: var(--ink); }
+  .done { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26cqi; opacity: 0; }
+  body[data-state="done"] .knob { opacity: 0; }
+  body[data-state="done"] .done { opacity: 1; animation: pop .6s cubic-bezier(.3, 1.7, .5, 1); }
+  body[data-state="done"] .dial { animation: wiggle .45s ease-in-out .15s 2; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } }
+  @keyframes wiggle { 25% { rotate: -4deg; } 75% { rotate: 4deg; } }
+
+  .readout { display: flex; align-items: center; gap: 14px; }
+  #time { font-size: clamp(56px, 17vw, 92px); line-height: 1; min-width: 3.6ch; text-align: center; font-variant-numeric: tabular-nums; }
+  .step { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--ink); background: var(--paper); font-size: 20px; }
+
+  fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 440px; }
+  fieldset button { background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; padding: 8px 14px; font-size: 20px; }
+  fieldset button[aria-pressed="true"] { background: var(--pick); }
+
+  .controls { display: flex; gap: 12px; }
+  .go, .reset { border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 5px 0 var(--ink); font-size: 28px; padding: 12px 40px; }
+  .go { background: var(--hour); color: var(--paper); min-width: 170px; }
+  .reset { background: var(--paper); padding: 12px 22px; font-size: 22px; }
+  .go:active, .reset:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  /* 도는 동안엔 아이 손에 타이머가 지워지지 않게 '멈춤'만 둔다 */
+  body[data-state="running"] #reset { display: none; }
+
+  #face { width: min(84vw, 52dvh, 420px); cursor: pointer; }
+  #face text { font-family: Jua, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+  #now { font-size: clamp(28px, 8vw, 40px); text-align: center; }
+  #now .h { color: var(--hour); } #now .m { color: var(--min); }
+
+  @media (orientation: landscape) {
+    section { flex-direction: row; gap: clamp(24px, 6vw, 72px); }
+    .dial { width: min(44vw, 68dvh, 460px); }
+    #face { width: min(44vw, 72dvh, 460px); }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    main { padding-top: 6px; }
+    .panel { gap: 10px; }
+    #time { font-size: 52px; }
+    .step { width: 46px; height: 46px; }
+    fieldset button { padding: 4px 10px; font-size: 17px; }
+    .go, .reset { padding: 8px 28px; font-size: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation: none !important; transition: none !important; }
+    .go:active, .reset:active { transform: none; }
+  }
+</style>
+</head>
+<body data-state="idle">
+  <nav class="tabs" role="tablist" aria-label="화면">
+    <button role="tab" aria-selected="true" aria-controls="timer" data-show="timer">타이머</button>
+    <button role="tab" aria-selected="false" aria-controls="clock" data-show="clock">시계</button>
+  </nav>
+  <p class="hint" id="novoice" hidden>이 기기에 한국어 음성이 없어서 말소리가 어색하게 들릴 수 있어요. 기기 설정의 ‘텍스트 음성 변환’에서 한국어 음성을 받아 주세요.</p>
+
+  <main>
+    <section id="timer" role="tabpanel">
+      <div class="dial" id="dial">
+        <div class="disk"></div>
+        <div class="knob"></div>
+        <div class="done" aria-hidden="true">끝!</div>
+      </div>
+      <div class="panel">
+        <div class="readout">
+          <button class="step" id="minus" aria-label="1분 줄이기">−1</button>
+          <div id="time" role="timer">5:00</div>
+          <button class="step" id="plus" aria-label="1분 늘리기">+1</button>
+        </div>
+        <fieldset id="presets" aria-label="시간 고르기">
+          <button data-min="1">1분</button><button data-min="3">3분</button><button data-min="5">5분</button>
+          <button data-min="10">10분</button><button data-min="15">15분</button><button data-min="20">20분</button>
+          <button data-min="30">30분</button><button data-min="60">60분</button>
+        </fieldset>
+        <div class="controls">
+          <button class="go" id="go">시작</button>
+          <button class="reset" id="reset">처음으로</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="clock" role="tabpanel" hidden>
+      <svg id="face" viewBox="-100 -100 200 200" aria-hidden="true">
+        <circle r="95" fill="#fff" stroke="#24305E" stroke-width="6"/>
+        <g id="ticks" stroke="#24305E" stroke-linecap="round"></g>
+        <g id="nums"></g>
+        <line id="hh" y2="-40" stroke="#2F7BFF" stroke-width="10" stroke-linecap="round"/>
+        <line id="mh" y2="-68" stroke="#E8453C" stroke-width="6" stroke-linecap="round"/>
+        <circle r="7" fill="#24305E"/>
+      </svg>
+      <div class="panel">
+        <div id="now"></div>
+        <button class="go" id="tell">몇 시예요?</button>
+      </div>
+    </section>
+  </main>
+
+<script type="module">
+import { announce, startText, clockText } from './say.js';
+
+const $ = id => document.getElementById(id);
+const tts = window.speechSynthesis;
+const saved = Number(localStorage.getItem('total'));
+let total = saved >= 60 && saved <= 99 * 60 ? saved : 300;
+let leftMs = total * 1000, endAt = 0, tick = 0, spoken = -1, lock = null, audio = null, doneVoice = 0;
+
+function speak(text, cut) {
+  if (!tts || !text) return;
+  if (cut) tts.cancel(); // 카운트다운이 앞말에 밀려 늦게 나오지 않게
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ko-KR';
+  u.voice = tts.getVoices().find(v => /^ko/i.test(v.lang)) || null;
+  u.rate = 0.95;
+  tts.speak(u);
+}
+
+// 한국어 음성이 없으면 다른 언어 음성이 한글을 엉뚱하게 읽는다 — 조용히 이상해지지 않게 알려 준다
+function checkVoice() {
+  const vs = tts?.getVoices() ?? [];
+  $('novoice').hidden = !!tts && (!vs.length || vs.some(v => /^ko/i.test(v.lang)));
+}
+
+// 도-미-솔-도: 끝났다는 걸 밝게 알리는 소리
+function chime() {
+  const t0 = audio.currentTime;
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = t0 + i * 0.16;
+    o.type = 'triangle';
+    o.frequency.value = f;
+    o.connect(g).connect(audio.destination);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    o.start(t); o.stop(t + 0.9);
+  });
+}
+
+async function keepAwake() {
+  try {
+    const l = await navigator.wakeLock?.request('screen');
+    if (endAt) lock = l; else l?.release(); // 기다리는 사이 멈췄으면 바로 놓는다
+  } catch { /* 화면 켜 두기는 덤 — 안 되면 그냥 간다 */ }
+}
+
+function frame() {
+  if (endAt) leftMs = Math.max(0, endAt - Date.now());
+  const sec = Math.ceil(leftMs / 1000), p = leftMs / (total * 1000);
+  const text = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  $('dial').style.setProperty('--p', p);
+  $('dial').dataset.zone = p > 0.5 ? 'go' : p > 0.2 ? 'soon' : 'end';
+  $('time').textContent = text;
+  document.title = endAt ? `${text} 남음 - 똑딱 타이머` : '똑딱 타이머';
+  if (!endAt || sec === spoken) return;
+  spoken = sec;
+  if (sec === 0) return finish();
+  speak(announce(sec, total), sec <= 5);
+}
+
+function setState(s) {
+  document.body.dataset.state = s;
+  $('go').textContent = { idle: '시작', running: '멈춤', paused: '계속', done: '다시' }[s];
+  $('presets').disabled = s === 'running';
+  $('minus').disabled = s === 'running' || total <= 60;
+  $('plus').disabled = s === 'running' || total >= 99 * 60;
+  for (const b of $('presets').children) b.setAttribute('aria-pressed', b.dataset.min * 60 === total);
+}
+
+function start() {
+  audio ??= new AudioContext(); // 소리는 첫 탭 안에서 열어야 폰이 막지 않는다
+  audio.resume();
+  if (leftMs === 0) leftMs = total * 1000;
+  if (leftMs === total * 1000) speak(startText(total), true);
+  spoken = Math.ceil(leftMs / 1000);
+  endAt = Date.now() + leftMs;
+  tick = setInterval(frame, 100);
+  keepAwake();
+  setState('running');
+}
+function stop() { clearInterval(tick); clearTimeout(doneVoice); endAt = 0; lock?.release(); lock = null; }
+function pause() { frame(); if (!endAt) return; stop(); tts?.cancel(); setState('paused'); }
+function finish() {
+  stop();
+  chime();
+  navigator.vibrate?.([400, 150, 400]);
+  doneVoice = setTimeout(() => speak(announce(0, total), true), 1000);
+  setState('done');
+  frame();
+}
+function reset() { stop(); tts?.cancel(); leftMs = total * 1000; setState('idle'); frame(); }
+function setTotal(sec) {
+  total = Math.min(99 * 60, Math.max(60, sec));
+  localStorage.setItem('total', total);
+  reset();
+}
+
+$('go').onclick = () => (endAt ? pause() : start());
+$('reset').onclick = reset;
+$('minus').onclick = () => setTotal(total - 60);
+$('plus').onclick = () => setTotal(total + 60);
+$('presets').onclick = e => e.target.dataset.min && setTotal(e.target.dataset.min * 60);
+// 화면을 다녀오면 밀린 시간을 바로 따라잡고, 꺼졌던 화면 켜 두기를 다시 건다
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !endAt) return;
+  frame();
+  keepAwake();
+});
+
+// 시계: 시 숫자는 파랑(짧은 바늘), 분 숫자는 빨강(긴 바늘) — 바늘과 같은 색 숫자를 읽으면 된다
+const svg = (tag, attrs, text = '') => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  el.textContent = text;
+  return el;
+};
+for (let i = 0; i < 60; i++) {
+  const a = i * Math.PI / 30, big = i % 5 === 0, s = Math.sin(a), c = -Math.cos(a), r = big ? 84 : 87;
+  $('ticks').append(svg('line', { x1: s * r, y1: c * r, x2: s * 91, y2: c * 91, 'stroke-width': big ? 2.5 : 1.2 }));
+}
+for (let i = 1; i <= 12; i++) {
+  const a = i * Math.PI / 6, at = r => ({ x: (Math.sin(a) * r).toFixed(1), y: (-Math.cos(a) * r).toFixed(1) });
+  $('nums').append(
+    svg('text', { ...at(57), 'font-size': 21, fill: '#2F7BFF' }, i),
+    svg('text', { ...at(75), 'font-size': 9.5, fill: '#E8453C' }, i * 5 % 60),
+  );
+}
+
+function clockNow() {
+  const d = new Date(), h = d.getHours(), m = d.getMinutes(), said = clockText(h, m);
+  $('hh').setAttribute('transform', `rotate(${(h % 12) * 30 + m / 2})`);
+  $('mh').setAttribute('transform', `rotate(${m * 6})`);
+  const [ampm, hour, si, ...rest] = said.split(' ');
+  $('now').innerHTML = `${ampm} <span class="h">${hour} ${si}</span> <span class="m">${rest.join(' ')}</span>`;
+  return said;
+}
+const tell = () => speak(`지금은 ${clockNow()}이에요`, true);
+$('tell').onclick = tell;
+$('face').onclick = tell;
+clockNow();
+setInterval(clockNow, 1000);
+
+for (const t of document.querySelectorAll('[role=tab]')) {
+  t.onclick = () => {
+    for (const o of document.querySelectorAll('[role=tab]')) o.setAttribute('aria-selected', o === t);
+    $('timer').hidden = t.dataset.show !== 'timer';
+    $('clock').hidden = t.dataset.show !== 'clock';
+  };
+}
+
+tts?.addEventListener('voiceschanged', checkVoice);
+checkVoice();
+setState('idle');
+frame();
+navigator.serviceWorker?.register('sw.js');
+</script>
+</body>
+</html>

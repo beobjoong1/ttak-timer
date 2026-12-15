@@ -111,7 +111,7 @@
     <button role="tab" aria-selected="true" aria-controls="timer" data-show="timer">타이머</button>
     <button role="tab" aria-selected="false" aria-controls="clock" data-show="clock">시계</button>
   </nav>
-  <p class="hint" id="novoice" hidden>이 기기에 한국어 음성이 없어서 말소리가 어색하게 들릴 수 있어요. 기기 설정의 ‘텍스트 음성 변환’에서 한국어 음성을 받아 주세요.</p>
+  <p class="hint" id="novoice" role="status" hidden></p>
 
   <main>
     <section id="timer" role="tabpanel">
@@ -163,20 +163,43 @@ const saved = Number(localStorage.getItem('total'));
 let total = saved >= 60 && saved <= 99 * 60 ? saved : 300;
 let leftMs = total * 1000, endAt = 0, tick = 0, spoken = -1, lock = null, audio = null, doneVoice = 0;
 
+const HINT = {
+  noTts: '이 화면에서는 목소리가 나오지 않아요. 카카오톡 같은 앱 안에서 열었다면 ‘다른 브라우저로 열기’를 눌러 크롬에서 열어 주세요.',
+  noKo: '이 기기에 한국어 음성이 없어서 말소리가 어색하게 들릴 수 있어요. 기기 설정의 ‘텍스트 음성 변환’에서 한국어 음성을 받아 주세요.',
+  silent: '목소리가 나오지 않아요. 미디어 소리 크기와 기기 설정의 ‘텍스트 음성 변환’을 확인해 주세요.',
+};
+let keep = null, voiceErr = '';
+
+// 목소리가 안 나면 조용히 넘어가지 않고 이유를 화면에 띄운다
+function showHint() {
+  const vs = tts?.getVoices() ?? [];
+  const msg = !tts ? HINT.noTts : voiceErr || (vs.length && !vs.some(v => /^ko/i.test(v.lang)) ? HINT.noKo : '');
+  $('novoice').textContent = msg;
+  $('novoice').hidden = !msg;
+}
+
+function hush() { keep = null; tts?.cancel(); }
+
 function speak(text, cut) {
   if (!tts || !text) return;
-  if (cut) tts.cancel(); // 카운트다운이 앞말에 밀려 늦게 나오지 않게
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'ko-KR';
   u.voice = tts.getVoices().find(v => /^ko/i.test(v.lang)) || null;
   u.rate = 0.95;
-  tts.speak(u);
-}
-
-// 한국어 음성이 없으면 다른 언어 음성이 한글을 엉뚱하게 읽는다 — 조용히 이상해지지 않게 알려 준다
-function checkVoice() {
-  const vs = tts?.getVoices() ?? [];
-  $('novoice').hidden = !!tts && (!vs.length || vs.some(v => /^ko/i.test(v.lang)));
+  const watchdog = setTimeout(() => { if (keep === u) { voiceErr = HINT.silent; showHint(); } }, 4000);
+  u.onstart = () => { clearTimeout(watchdog); voiceErr = ''; showHint(); };
+  u.onerror = e => {
+    clearTimeout(watchdog);
+    if (e.error === 'interrupted' || e.error === 'canceled') return; // 우리가 끊은 것
+    voiceErr = `${HINT.silent} (${e.error})`;
+    showHint();
+  };
+  // 카운트다운이 앞말에 밀리지 않게 끊되, 끊은 바로 뒤에 말하면 새 말을 버리는 브라우저가 있어 잠깐 띄운다
+  if (cut && (tts.speaking || tts.pending)) {
+    hush();
+    setTimeout(() => tts.speak(u), 120);
+  } else tts.speak(u);
+  keep = u; // 참조를 쥐고 있어야 크롬이 말을 도중에 버리지 않는다
 }
 
 // 도-미-솔-도: 끝났다는 걸 밝게 알리는 소리
@@ -236,7 +259,7 @@ function start() {
   setState('running');
 }
 function stop() { clearInterval(tick); clearTimeout(doneVoice); endAt = 0; lock?.release(); lock = null; }
-function pause() { frame(); if (!endAt) return; stop(); tts?.cancel(); setState('paused'); }
+function pause() { frame(); if (!endAt) return; stop(); hush(); setState('paused'); }
 function finish() {
   stop();
   chime();
@@ -245,7 +268,7 @@ function finish() {
   setState('done');
   frame();
 }
-function reset() { stop(); tts?.cancel(); leftMs = total * 1000; setState('idle'); frame(); }
+function reset() { stop(); hush(); leftMs = total * 1000; setState('idle'); frame(); }
 function setTotal(sec) {
   total = Math.min(99 * 60, Math.max(60, sec));
   localStorage.setItem('total', total);
@@ -305,8 +328,8 @@ for (const t of document.querySelectorAll('[role=tab]')) {
   };
 }
 
-tts?.addEventListener('voiceschanged', checkVoice);
-checkVoice();
+tts?.addEventListener('voiceschanged', showHint);
+showHint();
 setState('idle');
 frame();
 navigator.serviceWorker?.register('sw.js');

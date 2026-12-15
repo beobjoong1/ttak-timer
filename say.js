@@ -16,17 +16,40 @@ export function duration(sec) {
   return [m && `${sino(m)} 분`, s && `${sino(s)} 초`].filter(Boolean).join(' ');
 }
 
-export const startText = total => `${duration(total)} 타이머를 시작해요`;
+// 말은 미리 녹음할 수 있는 조각(id)으로 나눈다. 녹음 목소리는 조각 파일을 이어 틀고,
+// 기기 목소리는 같은 조각의 글자를 이어 읽는다 — 그래서 두 목소리가 하는 말이 늘 같다.
+export const CLIPS = {
+  start: '타이머를 시작해요',
+  done: '시간이 다 됐어요!',
+  am: '지금은 오전',
+  pm: '지금은 오후',
+  sharp: '정각이에요',
+};
+for (const s of MARKS) CLIPS[`r${s}`] = `${duration(s)} 남았어요`;
+for (let n = 1; n <= 5; n++) CLIPS[`c${n}`] = sino(n);
+for (let n = 1; n <= 99; n++) CLIPS[`m${n}`] = `${sino(n)} 분`;
+for (let n = 1; n <= 12; n++) CLIPS[`h${n}`] = `${HOURS[n % 12]} 시`;
+for (let n = 1; n <= 59; n++) CLIPS[`n${n}`] = `${sino(n)} 분이에요`;
 
-// 화면의 남은 초가 바뀔 때마다 부른다. 말할 게 없으면 ''.
-export function announce(left, total) {
-  if (left === 0) return '시간이 다 됐어요!';
-  if (left <= 5) return sino(left); // 화면 숫자 그대로: 오, 사, 삼, 이, 일
-  if (left < total && MARKS.includes(left)) return `${duration(left)} 남았어요`;
-  return '';
+export const toText = ids => ids.map(id => CLIPS[id]).join(' ');
+
+// 타이머 길이는 늘 1~99분이다
+export const startClips = total => [`m${total / 60}`, 'start'];
+
+// 화면의 남은 초가 바뀔 때마다 부른다. 말할 게 없으면 [].
+export function announceClips(left, total) {
+  if (left === 0) return ['done'];
+  if (left <= 5) return [`c${left}`]; // 화면 숫자 그대로: 오, 사, 삼, 이, 일
+  if (left < total && MARKS.includes(left)) return [`r${left}`];
+  return [];
 }
 
-// 시(0..23)·분 → "오후 세 시 십오 분", "오전 열두 시 정각"
+export const clockClips = (h, m) => [h < 12 ? 'am' : 'pm', `h${h % 12 || 12}`, m ? `n${m}` : 'sharp'];
+
+export const startText = total => toText(startClips(total));
+export const announce = (left, total) => toText(announceClips(left, total));
+
+// 화면에 쓰는 시각: "오후 세 시 십오 분", "오전 열두 시 정각"
 export function clockText(h, m) {
   return `${h < 12 ? '오전' : '오후'} ${HOURS[h % 12]} 시 ${m ? `${sino(m)} 분` : '정각'}`;
 }

@@ -87,6 +87,13 @@
   #now { font-size: clamp(28px, 8vw, 40px); text-align: center; }
   #now .h { color: var(--hour); } #now .m { color: var(--min); }
 
+  .voice { display: flex; align-items: center; gap: 8px; margin-top: 18px; font-size: 18px; }
+  .voice select {
+    font: inherit; color: var(--ink); background: var(--paper);
+    border: 3px solid var(--ink); border-radius: 12px; padding: 6px 10px;
+  }
+  .voice select:focus-visible { outline: 4px solid var(--hour); outline-offset: 3px; }
+
   @media (orientation: landscape) {
     section { flex-direction: row; gap: clamp(24px, 6vw, 72px); }
     .dial { width: min(44vw, 68dvh, 460px); }
@@ -99,6 +106,8 @@
     .step { width: 46px; height: 46px; }
     fieldset button { padding: 4px 10px; font-size: 17px; }
     .go, .reset { padding: 8px 28px; font-size: 22px; }
+    .voice { margin-top: 6px; }
+    .dial { width: min(44vw, 58dvh, 460px); }
   }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation: none !important; transition: none !important; }
@@ -153,9 +162,10 @@
       </div>
     </section>
   </main>
+  <label class="voice">목소리 <select id="voice"><option value="">기기 목소리</option></select></label>
 
 <script type="module">
-import { announce, startText, clockText } from './say.js';
+import { CLIPS, toText, startClips, announceClips, clockClips, clockText } from './say.js';
 
 const $ = id => document.getElementById(id);
 const tts = window.speechSynthesis;
@@ -173,12 +183,65 @@ let keep = null, voiceErr = '';
 // 목소리가 안 나면 조용히 넘어가지 않고 이유를 화면에 띄운다
 function showHint() {
   const vs = tts?.getVoices() ?? [];
-  const msg = !tts ? HINT.noTts : voiceErr || (vs.length && !vs.some(v => /^ko/i.test(v.lang)) ? HINT.noKo : '');
+  const msg = voice ? '' // 녹음 목소리는 기기 음성과 상관없이 나온다
+    : !tts ? HINT.noTts : voiceErr || (vs.length && !vs.some(v => /^ko/i.test(v.lang)) ? HINT.noKo : '');
   $('novoice').textContent = msg;
   $('novoice').hidden = !msg;
 }
 
-function hush() { keep = null; tts?.cancel(); }
+function hush() {
+  keep = null;
+  tts?.cancel();
+  hushed++;
+  for (const s of playing) s.stop();
+  playing = [];
+}
+
+// 녹음 목소리: voices/<목소리>/<조각>.mp3 를 받아 이어 튼다. 앱 안 브라우저처럼 기기 음성이 없는 곳에서도 나온다.
+let voice = localStorage.getItem('voice'); // null = 아직 안 고름, '' = 기기 목소리
+let playing = [], hushed = 0;
+const clips = new Map();
+const ctx = () => (audio ??= new AudioContext()); // 첫 탭 안에서 resume 해야 폰이 소리를 막지 않는다
+
+function load(id) {
+  const url = `voices/${voice}/${id}.mp3`;
+  if (!clips.has(url)) {
+    clips.set(url, fetch(url)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b => ctx().decodeAudioData(b))
+      .catch(e => { clips.delete(url); throw e; }));
+  }
+  return clips.get(url);
+}
+
+// 타이머 중 말은 제때 나와야 하니 미리 받아 둔다
+function preload() {
+  if (!voice) return;
+  for (const id of [...startClips(total), 'done', ...Object.keys(CLIPS).filter(id => /^[rc]\d/.test(id))]) load(id).catch(() => {});
+}
+
+async function talk(ids, cut) {
+  if (!ids.length) return;
+  if (!voice) return speak(toText(ids), cut);
+  if (cut) hush();
+  const my = hushed;
+  try {
+    const bufs = await Promise.all(ids.map(load));
+    if (my !== hushed) return; // 받는 사이 멈췄다
+    let t = ctx().currentTime + 0.01;
+    for (const b of bufs) {
+      const s = audio.createBufferSource();
+      s.buffer = b;
+      s.connect(audio.destination);
+      s.onended = () => { playing = playing.filter(x => x !== s); };
+      s.start(t);
+      playing.push(s);
+      t += b.duration;
+    }
+  } catch {
+    if (my === hushed) speak(toText(ids), cut); // 녹음을 못 받으면 기기 목소리로
+  }
+}
 
 function speak(text, cut) {
   if (!tts || !text) return;
@@ -235,7 +298,7 @@ function frame() {
   if (!endAt || sec === spoken) return;
   spoken = sec;
   if (sec === 0) return finish();
-  speak(announce(sec, total), sec <= 5);
+  talk(announceClips(sec, total), sec <= 5);
 }
 
 function setState(s) {
@@ -248,10 +311,10 @@ function setState(s) {
 }
 
 function start() {
-  audio ??= new AudioContext(); // 소리는 첫 탭 안에서 열어야 폰이 막지 않는다
-  audio.resume();
+  ctx().resume();
+  preload();
   if (leftMs === 0) leftMs = total * 1000;
-  if (leftMs === total * 1000) speak(startText(total), true);
+  if (leftMs === total * 1000) talk(startClips(total), true);
   spoken = Math.ceil(leftMs / 1000);
   endAt = Date.now() + leftMs;
   tick = setInterval(frame, 100);
@@ -264,7 +327,7 @@ function finish() {
   stop();
   chime();
   navigator.vibrate?.([400, 150, 400]);
-  doneVoice = setTimeout(() => speak(announce(0, total), true), 1000);
+  doneVoice = setTimeout(() => talk(['done'], true), 1000);
   setState('done');
   frame();
 }
@@ -273,6 +336,7 @@ function setTotal(sec) {
   total = Math.min(99 * 60, Math.max(60, sec));
   localStorage.setItem('total', total);
   reset();
+  preload();
 }
 
 $('go').onclick = () => (endAt ? pause() : start());
@@ -307,14 +371,14 @@ for (let i = 1; i <= 12; i++) {
 }
 
 function clockNow() {
-  const d = new Date(), h = d.getHours(), m = d.getMinutes(), said = clockText(h, m);
+  const d = new Date(), h = d.getHours(), m = d.getMinutes();
   $('hh').setAttribute('transform', `rotate(${(h % 12) * 30 + m / 2})`);
   $('mh').setAttribute('transform', `rotate(${m * 6})`);
-  const [ampm, hour, si, ...rest] = said.split(' ');
+  const [ampm, hour, si, ...rest] = clockText(h, m).split(' ');
   $('now').innerHTML = `${ampm} <span class="h">${hour} ${si}</span> <span class="m">${rest.join(' ')}</span>`;
-  return said;
+  return [h, m];
 }
-const tell = () => speak(`지금은 ${clockNow()}이에요`, true);
+const tell = () => { ctx().resume(); talk(clockClips(...clockNow()), true); };
 $('tell').onclick = tell;
 $('face').onclick = tell;
 clockNow();
@@ -328,8 +392,30 @@ for (const t of document.querySelectorAll('[role=tab]')) {
   };
 }
 
+// 목소리 목록은 voices/voices.json. 처음 여는 사람에게는 녹음 목소리 중 첫째 — 기기 음성이 없어도 나온다.
+fetch('voices/voices.json').then(r => r.json()).then(list => {
+  for (const v of list) {
+    let g = [...$('voice').querySelectorAll('optgroup')].find(o => o.label === v.group);
+    if (!g) $('voice').append(g = Object.assign(document.createElement('optgroup'), { label: v.group }));
+    g.append(new Option(v.name, v.key));
+  }
+  if (voice === null || (voice && !list.some(v => v.key === voice))) voice = list[0]?.key ?? '';
+}).catch(() => {}).finally(() => {
+  voice ??= '';
+  $('voice').value = voice;
+  showHint();
+  preload();
+});
+$('voice').onchange = e => {
+  voice = e.target.value;
+  localStorage.setItem('voice', voice);
+  ctx().resume();
+  showHint();
+  preload();
+  talk(startClips(total), true); // 고른 목소리를 바로 들려준다
+};
+
 tts?.addEventListener('voiceschanged', showHint);
-showHint();
 setState('idle');
 frame();
 navigator.serviceWorker?.register('sw.js');

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sino, duration, announce, startText, clockText } from './say.js';
+import { sino, duration, announce, startText, clockText, CLIPS, toText, startClips, announceClips, clockClips } from './say.js';
 
 test('한자어 수', () => {
   assert.deepEqual([1, 5, 10, 15, 20, 30, 45, 99].map(sino), ['일', '오', '십', '십오', '이십', '삼십', '사십오', '구십구']);
@@ -39,4 +39,21 @@ test('시계 — 시는 고유어, 분은 한자어', () => {
   assert.equal(clockText(0, 0), '오전 열두 시 정각');
   assert.equal(clockText(12, 30), '오후 열두 시 삼십 분');
   assert.equal(clockText(9, 5), '오전 아홉 시 오 분');
+});
+
+test('녹음 조각 — 필요한 조각이 다 있고, 이어 붙이면 기기 목소리와 같은 말', () => {
+  const need = new Set();
+  for (let min = 1; min <= 99; min++) {
+    const total = min * 60;
+    startClips(total).forEach(id => need.add(id));
+    for (let s = total; s >= 0; s--) announceClips(s, total).forEach(id => need.add(id));
+  }
+  for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m++) {
+    clockClips(h, m).forEach(id => need.add(id));
+    assert.equal(toText(clockClips(h, m)), `지금은 ${clockText(h, m)}이에요`);
+  }
+  assert.deepEqual([...need].filter(id => !(id in CLIPS)), []);
+  assert.deepEqual(Object.keys(CLIPS).filter(id => !need.has(id)), []); // 안 쓰는 조각을 녹음하느라 크레딧을 쓰지 않게
+  assert.equal(Object.keys(CLIPS).length, 190);
+  assert.equal(toText(startClips(300)), '오 분 타이머를 시작해요');
 });

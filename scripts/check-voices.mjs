@@ -34,7 +34,9 @@ const HOURS = ['열두', '한', '두', '세', '네', '다섯', '여섯', '일곱
 const nums = ids => ids.flatMap(id => {
   const [, k, n] = id.match(/^([a-z]+)(\d*)/);
   if (['s', 'n', 'l'].includes(k)) return [new RegExp(`(^|[^0-9])${n} ?분|${sino(+n)} ?분`)];
-  if (k === 'am' || k === 'pm') return [new RegExp(`(^|[^0-9])${n} ?시|${HOURS[n % 12]} ?시`)];
+  if (k === 'am' || k === 'pm' || k === 'h') return [new RegExp(`(^|[^0-9])${n} ?시|${HOURS[n % 12]} ?시`)];
+  // 받아쓰기는 "십일까지"를 날짜처럼 "10일까지"로 적는다
+  if (k === 'k') return [new RegExp(`(^|[^0-9])${n} ?까지|${sino(+n)} ?까지|${sino(+n).replace(/^십/, '10')} ?까지`)];
   return [];
 });
 

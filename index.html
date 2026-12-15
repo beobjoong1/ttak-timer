@@ -47,7 +47,7 @@
     max-width: 360px; margin: 10px 0 0; padding: 10px 14px; border: 2px dashed var(--ink); border-radius: 14px;
     background: var(--paper); font: 15px/1.5 system-ui, sans-serif; text-align: center;
   }
-  .toast { position: fixed; top: max(70px, calc(env(safe-area-inset-top) + 58px)); z-index: 5; border-style: solid; }
+  .toast { position: fixed; top: max(70px, calc(env(safe-area-inset-top) + 58px)); z-index: 20; border-style: solid; }
   .hint[hidden], .toast[hidden] { display: none; }
 
   .what { display: flex; align-items: center; gap: 10px; font-size: 30px; line-height: 1; }
@@ -120,7 +120,7 @@
   .card:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
   .card.holding { background: var(--pick); transition: background-color var(--hold, .6s) linear; }
 
-  #face { width: min(84vw, 52dvh, 420px); cursor: pointer; }
+  #face { width: min(84vw, 52dvh, 420px); cursor: pointer; touch-action: none; } /* 바늘을 끌어도 화면이 밀리지 않게 */
   #face text { font-family: Jua, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
   #now { font-size: clamp(28px, 8vw, 40px); text-align: center; }
   #now .h { color: var(--hour); } #now .m { color: var(--min); }
@@ -139,7 +139,7 @@
   .seg input { position: absolute; opacity: 0; pointer-events: none; }
   .seg label:has(input:checked) { background: var(--ink); color: var(--paper); }
   .seg label:has(input:focus-visible) { outline: 4px solid var(--hour); outline-offset: -4px; }
-  select {
+  select, input[type="time"] {
     font: inherit; color: var(--ink); background: var(--paper);
     border: 3px solid var(--ink); border-radius: 12px; padding: 6px 10px;
   }
@@ -249,7 +249,26 @@
   .pair .close { margin: 20px 0 0; }
   .close.ghost { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); }
 
+  /* 3단계 — 밤 불빛: 까만 화면에 흐린 달, 일어나는 시각이 되면 초록 바탕에 해. 화면 밝기는 웹이 못 낮춘다. */
+  #night {
+    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    background: #000; color: #4B5079; font-size: 22px; text-align: center;
+  }
+  #night[hidden] { display: none; }
+  #nightGo { margin-top: 4px; } /* 키 작은 폰에서도 부모 설정이 한 화면에 들어가게 */
+  #night .sky { width: min(56vw, 34dvh); height: min(56vw, 34dvh); filter: brightness(.3); translate: var(--dx, 0) var(--dy, 0); }
+  #night p { margin: 0; }
+  #night .small { max-width: 320px; font: 15px/1.5 system-ui, sans-serif; }
+  #night[data-phase="day"] .tip { display: none; }
+  #night[data-phase="day"] { background: #1F8A4C; color: #fff; font-size: 34px; }
+  #night[data-phase="day"] .sky { filter: none; }
+  #nightOff { margin-top: 12px; background: linear-gradient(#333852, #333852) left / 0% 100% no-repeat; border-color: currentColor; box-shadow: none; color: inherit; font-size: 18px; }
+  #nightOff.holding { background-size: 100% 100%; }
+
   @media (orientation: landscape) {
+    #night { flex-direction: row; flex-wrap: wrap; column-gap: 40px; }
+    #night .sky { width: min(34vw, 56dvh); height: min(34vw, 56dvh); }
     section { flex-direction: row; gap: clamp(24px, 6vw, 72px); }
     .dial { --size: min(42vw, 62dvh, 460px); }
     body[data-state="idle"] .dial { --size: min(34vw, 44dvh, 340px); }
@@ -353,13 +372,15 @@
     </section>
 
     <section id="clock" role="tabpanel" hidden>
-      <svg id="face" viewBox="-100 -100 200 200" aria-hidden="true">
+      <svg id="face" viewBox="-108 -108 216 216" aria-hidden="true">
         <circle r="95" fill="#fff" stroke="#24305E" stroke-width="6"/>
+        <path id="wedge" display="none" fill="#3CC46A" fill-opacity=".35"/>
         <g id="ticks" stroke="#24305E" stroke-linecap="round"></g>
         <g id="nums"></g>
         <line id="hh" y2="-40" stroke="#2F7BFF" stroke-width="10" stroke-linecap="round"/>
         <line id="mh" y2="-68" stroke="#E8453C" stroke-width="6" stroke-linecap="round"/>
         <circle r="7" fill="#24305E"/>
+        <g id="badge" display="none"><circle r="14" fill="#fff" stroke="#24305E" stroke-width="3"/><use id="badgeIco" href="#i-meal" x="-10" y="-10" width="20" height="20"/></g>
       </svg>
       <div class="panel">
         <div id="now"></div>
@@ -390,10 +411,12 @@
         </div>
       </div>
       <label>별 스티커 <input type="checkbox" id="stickOn"></label>
+      <label>일어나는 시각 <input type="time" id="wake" step="300"></label>
     </div>
+    <button class="close ghost" id="nightGo">밤 불빛 켜기</button>
     <button class="hold" id="clearStars" hidden>꾹 눌러 별 지우기</button>
     <p class="note" id="marksNote"></p>
-    <p class="note">활동 카드를 꾹 누르면 시간과 끝날 때 내 목소리를, 순서 카드를 꾹 누르면 순서를 바꿀 수 있어요.</p>
+    <p class="note">활동 카드를 꾹 누르면 시간·약속 시각·내 목소리를, 순서 카드를 꾹 누르면 순서를 바꿔요.</p>
     <form method="dialog"><button class="close">닫기</button></form>
   </dialog>
 
@@ -409,6 +432,11 @@
       <span id="mineLabel">끝날 때 내 목소리</span>
       <div class="chips"><button id="rec">● 녹음</button><button id="hear">▶ 듣기</button><button id="drop">지우기</button></div>
       <p class="note" id="mineNote" role="status"></p>
+    </div>
+    <div class="mine" id="atRow" role="group" aria-labelledby="atLabel">
+      <span id="atLabel">시계 약속 시각</span>
+      <div class="chips"><input type="time" id="at" step="300" aria-labelledby="atLabel"><button id="atDrop">없음</button></div>
+      <p class="note">그 시각 한 시간 전부터 시계 위에 남은 만큼 색칠해요.</p>
     </div>
     <form method="dialog"><button class="close">다 됐어요</button></form>
   </dialog>
@@ -434,6 +462,16 @@
     <p class="note" id="stickNote"></p>
     <form method="dialog"><button class="close">닫기</button></form>
   </dialog>
+
+  <div id="night" hidden data-phase="night">
+    <svg class="sky" aria-hidden="true"><use id="skyIco" href="#i-sleep"/></svg>
+    <div>
+      <p id="nightSay" role="status"></p>
+      <p class="small" id="wakeShow"></p>
+      <p class="small tip">밤새 화면이 켜져 있어요. 충전기를 꽂고 폰 밝기를 가장 낮게 해 주세요 — 앱은 밝기를 못 낮춰요.</p>
+      <button class="hold" id="nightOff">꾹 눌러 끄기</button>
+    </div>
+  </div>
 
   <!-- 활동 그림. 이모지는 폰마다 다르게 그려져서 직접 그린다. -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -550,7 +588,7 @@
   </svg>
 
 <script type="module">
-import { CLIPS, ACTS, STEPS, ROUTINES, WAITS, PASTIMES, MARKS, toText, startClips, waitClips, doneClips, announceClips, leftClips, clockClips, clockText } from './say.js';
+import { CLIPS, ACTS, STEPS, ROUTINES, WAITS, PASTIMES, MARKS, toText, startClips, waitClips, doneClips, announceClips, leftClips, clockClips, clockText, handClips, promiseClips, nextPromise, turn } from './say.js';
 
 const $ = id => document.getElementById(id);
 const tts = window.speechSynthesis;
@@ -716,7 +754,7 @@ function chime() {
 async function keepAwake() {
   try {
     const l = await navigator.wakeLock?.request('screen');
-    if (endAt) lock = l; else l?.release(); // 기다리는 사이 멈췄으면 바로 놓는다
+    if (endAt || wakeAt) lock = l; else l?.release(); // 기다리는 사이 멈췄으면 바로 놓는다
   } catch { /* 화면 켜 두기는 덤 — 안 되면 그냥 간다 */ }
 }
 
@@ -971,6 +1009,8 @@ function openEdit(c) {
   showMine();
   $('editIco').setAttribute('href', `#i-${c.key}`);
   $('editName').textContent = `${c.name} — 몇 분?`;
+  $('atRow').hidden = c === TIMER;
+  showAt();
   showEdit();
   $('edit').showModal();
 }
@@ -1029,6 +1069,26 @@ $('drop').onclick = async () => {
   showMine();
 };
 $('edit').addEventListener('close', () => rec?.stop());
+
+// 시계 약속 시각(부모): 카드마다 하나, 5분 단위. 자정부터 분으로 둔다.
+const ats = read('ats', {});
+const hhmm = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+function showAt() {
+  const t = ats[editing.key];
+  $('at').value = t == null ? '' : hhmm(t);
+  $('atDrop').setAttribute('aria-pressed', t == null);
+}
+function saveAt(t) {
+  if (t == null) delete ats[editing.key]; else ats[editing.key] = t;
+  keep('ats', ats);
+  showAt();
+  clockNow();
+}
+$('at').onchange = e => {
+  const [h, m] = e.target.value.split(':').map(Number);
+  saveAt(Number.isFinite(m) ? Math.round((h * 60 + m) / 5) * 5 % 1440 : null); // 긴 바늘이 숫자를 가리키게
+};
+$('atDrop').onclick = () => saveAt(null);
 
 // 순서 화면: 아침·저녁 순서판과 기다리기
 function showSeqs() {
@@ -1141,9 +1201,10 @@ $('plus').onclick = () => setMin(minOf(editing) + 1);
 
 // 화면을 다녀오면 밀린 시간을 바로 따라잡고, 꺼졌던 화면 켜 두기를 다시 건다
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !endAt) return;
-  frame();
-  keepAwake();
+  if (document.visibilityState !== 'visible') return;
+  if (wakeAt) nightTick();
+  if (endAt) frame();
+  if (endAt || wakeAt) keepAwake();
 });
 
 // 시계: 시 숫자는 파랑(짧은 바늘), 분 숫자는 빨강(긴 바늘) — 바늘과 같은 색 숫자를 읽으면 된다
@@ -1165,17 +1226,65 @@ for (let i = 1; i <= 12; i++) {
   );
 }
 
+let play = null, playT = 0; // 아이가 바늘을 돌려 놓은 시각(12시간 안의 분). null 이면 지금 시각.
 function clockNow() {
   const d = new Date(), h = d.getHours(), m = d.getMinutes();
-  $('hh').setAttribute('transform', `rotate(${(h % 12) * 30 + m / 2})`);
-  $('mh').setAttribute('transform', `rotate(${m * 6})`);
-  const [ampm, hour, si, ...rest] = clockText(h, m).split(' ');
-  $('now').innerHTML = `${ampm} <span class="h">${hour} ${si}</span> <span class="m">${rest.join(' ')}</span>`;
+  if (play == null) showClock(h, m, true);
   return [h, m];
 }
-const tell = () => { ctx().resume(); talk(clockClips(...clockNow()), true); };
-$('tell').onclick = tell;
-$('face').onclick = tell;
+function showClock(h, m, real) {
+  $('hh').setAttribute('transform', `rotate(${((h % 12) * 60 + m) / 2})`);
+  $('mh').setAttribute('transform', `rotate(${m * 6})`);
+  const [ampm, hour, si, ...rest] = clockText(h, m).split(' ');
+  $('now').innerHTML = `${real ? `${ampm} ` : ''}<span class="h">${hour} ${si}</span> <span class="m">${rest.join(' ')}</span>`;
+  // 약속이 한 시간 안이면 긴 바늘에서 약속 자리까지 칠하고 끝에 그 일 그림을 둔다 — 긴 바늘이 가면서 줄어든다
+  const p = real && nextPromise(ats, h * 60 + m);
+  $('wedge').setAttribute('display', p ? 'inline' : 'none');
+  $('badge').setAttribute('display', p ? 'inline' : 'none');
+  if (!p) return;
+  const at = (min, r) => `${(Math.sin(min * Math.PI / 30) * r).toFixed(1)} ${(-Math.cos(min * Math.PI / 30) * r).toFixed(1)}`;
+  $('wedge').setAttribute('d', `M0 0L${at(m, 91)}A91 91 0 ${p.left > 30 ? 1 : 0} 1 ${at(p.at % 60, 91)}z`);
+  $('badge').setAttribute('transform', `translate(${at(p.at % 60, 92)})`);
+  $('badgeIco').setAttribute('href', `#i-${p.key}`);
+}
+function tell() {
+  ctx().resume();
+  if (play != null) return talk(handClips(Math.floor(play / 60), play % 60), true);
+  const [h, m] = clockNow(), p = nextPromise(ats, h * 60 + m);
+  talk([...clockClips(h, m), ...(p ? promiseClips(p.at % 60, p.key) : [])], true);
+}
+function endPlay() { clearTimeout(playT); play = null; clockNow(); }
+$('tell').onclick = () => { endPlay(); tell(); };
+
+// 바늘 돌리기: 시계 어디든 끌면 긴 바늘이 손가락을 따라 5분씩 가고 짧은 바늘이 따라간다. 놓거나 톡 누르면 몇 시인지 말한다.
+// 1분 동안 안 만지면 지금 시각으로 돌아간다 — 시계가 틀린 시각을 계속 보이지 않게.
+let drag = null;
+$('face').addEventListener('pointerdown', e => {
+  if (e.button) return;
+  ctx().resume();
+  $('face').setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, y: e.clientY, moved: false };
+});
+$('face').addEventListener('pointermove', e => {
+  if (!drag || (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8)) return;
+  drag.moved = true;
+  const r = $('face').getBoundingClientRect();
+  const deg = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 180 / Math.PI;
+  const m = Math.round((deg + 360) / 30) * 5 % 60;
+  if (play == null) { const d = new Date(); play = (d.getHours() % 12) * 60 + d.getMinutes(); }
+  const next = turn(play, m);
+  if (next === play) return;
+  play = next;
+  showClock(Math.floor(play / 60), play % 60, false);
+  navigator.vibrate?.(8);
+});
+$('face').addEventListener('pointerup', () => {
+  if (!drag) return;
+  if (drag.moved) { clearTimeout(playT); playT = setTimeout(endPlay, 60000); }
+  drag = null;
+  tell();
+});
+$('face').addEventListener('pointercancel', () => { drag = null; });
 clockNow();
 setInterval(clockNow, 1000);
 
@@ -1256,6 +1365,55 @@ $('voice').onchange = e => {
   preload();
   talk(startClips(total, act.key), true); // 고른 목소리를 바로 들려준다
 };
+
+// 밤 불빛(Hatch 방식): 까만 화면에 흐린 달 → 일어나는 시각이 되면 초록 바탕에 해. 소리는 내지 않는다(깨우지 않게).
+// 아이가 누르면 지금이 어느 쪽인지 말해 준다. 끄기는 꾹. 시작은 부모 설정에서만.
+let wake = read('wake', '07:00'), wakeAt = 0, nightT = 0;
+$('wake').value = wake;
+$('wake').onchange = e => { wake = e.target.value || '07:00'; keep('wake', wake); };
+const tint = c => document.querySelector('meta[name=theme-color]').setAttribute('content', c);
+function nightTick() {
+  const day = Date.now() >= wakeAt, m = new Date().getMinutes();
+  $('night').dataset.phase = day ? 'day' : 'night';
+  $('skyIco').setAttribute('href', day ? '#i-sun' : '#i-sleep');
+  $('nightSay').textContent = day ? '일어나도 돼요!' : '아직 자는 시간이에요';
+  // 밤새 같은 자리에 그리면 화면에 자국이 남을 수 있어 몇 분마다 조금씩 옮긴다
+  $('night').style.setProperty('--dx', `${(m % 5 - 2) * 6}px`);
+  $('night').style.setProperty('--dy', `${(Math.floor(m / 5) % 3 - 1) * 6}px`);
+  tint(day ? '#1F8A4C' : '#000');
+}
+$('nightGo').onclick = () => {
+  if (run) quit(); else reset();
+  const [h, m] = wake.split(':').map(Number), d = new Date();
+  d.setHours(h, m, 0, 0);
+  if (d <= Date.now()) d.setDate(d.getDate() + 1);
+  wakeAt = +d;
+  $('settings').close();
+  $('wakeShow').textContent = `해 뜨는 시각 ${wake}`;
+  $('night').hidden = false;
+  document.documentElement.requestFullscreen?.().catch(() => {}); // 위아래 막대까지 까맣게
+  ctx().resume();
+  preload(['night', 'morning']); // 밤에 인터넷이 끊겨도 나오게 미리 받아 둔다
+  nightTick();
+  nightT = setInterval(nightTick, 10000);
+  keepAwake();
+};
+$('night').onclick = e => {
+  if (e.target.closest('#nightOff')) return;
+  ctx().resume();
+  talk([Date.now() >= wakeAt ? 'morning' : 'night'], true);
+};
+press($('nightOff'), {
+  hold: () => {
+    wakeAt = 0;
+    clearInterval(nightT);
+    hush();
+    $('night').hidden = true;
+    tint('#FFF4C2');
+    lock?.release(); lock = null;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  },
+});
 
 tts?.addEventListener('voiceschanged', showHint);
 showBoard();

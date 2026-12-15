@@ -73,6 +73,14 @@ for (let n = 1; n <= 12; n++) {
   CLIPS[`pm${n}`] = `지금은 오후 ${HOURS[n % 12]} 시`;
 }
 for (let n = 1; n <= 59; n++) CLIPS[`n${n}`] = `${sino(n)} 분이에요`;
+// 시계 배우기: 아이가 돌려 놓은 바늘(오전·오후 없이 "세 시"), 약속 시각("긴 바늘이 육까지 가면, 밥 먹을 시간이에요"). "사에 가면"은 "세 가면", "오에"는 "왜", "구에"는 "구해"로 받아써졌다(12-15) — 숫자에 "에"가 붙으면 뭉개진다.
+for (let n = 1; n <= 12; n++) {
+  CLIPS[`h${n}`] = `${HOURS[n % 12]} 시`;
+  CLIPS[`k${n}`] = `긴 바늘이 ${sino(n)}까지 가면,`;
+}
+// 밤 불빛: 아이가 화면을 누르면
+CLIPS.night = '아직 자는 시간이에요. 조금 더 자요';
+CLIPS.morning = '일어나도 돼요! 좋은 아침이에요';
 for (const a of STEPS) {
   CLIPS[`hi_${a.key}`] = a.hi;
   CLIPS[`bye_${a.key}`] = a.bye;
@@ -102,6 +110,27 @@ export function announceClips(left, total, marks = MARKS.often) {
 export const leftClips = left => (left >= 60 ? [`l${Math.round(left / 60)}`] : left > 0 ? ['soon'] : []);
 
 export const clockClips = (h, m) => [`${h < 12 ? 'am' : 'pm'}${h % 12 || 12}`, m ? `n${m}` : 'sharp'];
+export const handClips = (h, m) => [`h${h % 12 || 12}`, m ? `n${m}` : 'sharp'];
+// 약속 시각의 분(5분 단위) → 긴 바늘이 가리킬 숫자. 0분이면 십이.
+export const promiseClips = (m, act) => [`k${m / 5 || 12}`, `hi_${act}`];
+
+// 약속 시각(자정부터 분) 가운데 한 시간 안에 오는 가장 가까운 것. 긴 바늘이 한 바퀴 안에 닿는 것만 시계에 칠한다.
+export function nextPromise(ats, now) {
+  let best = null;
+  for (const [key, at] of Object.entries(ats)) {
+    const left = (at - now + 1440) % 1440;
+    if (left > 0 && left < 60 && (!best || left < best.left)) best = { key, at, left };
+  }
+  return best;
+}
+
+// 긴 바늘을 m 분 자리로 돌리면 짧은 바늘도 따라간다 — 12를 넘어가면 한 시간 더하거나 뺀다. total = 12시간 안의 분(0~719)
+export function turn(total, m) {
+  let d = m - total % 60;
+  if (d > 30) d -= 60;
+  else if (d < -30) d += 60;
+  return (total + d + 720) % 720;
+}
 
 export const startText = (total, act) => toText(startClips(total, act));
 export const announce = (left, total, marks) => toText(announceClips(left, total, marks));

@@ -20,12 +20,12 @@ const voices = JSON.parse(readFileSync(join(ROOT, 'voices/voices.json'), 'utf8')
 // 그 말을 하게 해서, 쉼 뒤만 남긴다(2026-12-15 받아쓰기 실측). 문장 속 글자 시각표로 자르면 옆 글자가 딸려 왔다.
 // 카운트다운은 숫자 하나씩 따로 하면 말을 삼키기도 해서("오." 무음) 한 번에 쉼을 끼워 말하게 하고 쉼마다 자른다.
 const BREAK = ' <break time="0.6s" /> ';
-const PRE = { n: '지금은 오후 세 시.', am: '시계를 볼게요.', pm: '시계를 볼게요.' };
+const PRE = { n: '지금은 오후 세 시.', am: '시계를 볼게요.', pm: '시계를 볼게요.', h: '시계를 볼게요.', k: '시계를 볼게요.' };
 const COUNT = ['c5', 'c4', 'c3', 'c2', 'c1'];
 const TAKES = [{ ids: COUNT, cut: true, text: '이제 숫자를 세요.' + BREAK + COUNT.map(id => `${CLIPS[id]}!`).join(BREAK) }];
 for (const [id, t] of Object.entries(CLIPS)) {
   const pre = PRE[id.match(/^[a-z]+/)[0]];
-  if (!COUNT.includes(id)) TAKES.push(pre ? { ids: [id], cut: true, text: `${pre}${BREAK}${t}.` } : { ids: [id], text: t });
+  if (!COUNT.includes(id)) TAKES.push(pre ? { ids: [id], cut: true, text: `${pre}${BREAK}${t}${/[.,!?]$/.test(t) ? '' : '.'}` } : { ids: [id], text: t });
 }
 const ids = arg('ids') && new RegExp(arg('ids'));
 const todo = voices.flatMap(v => TAKES.map(t => ({ v, ...t, outs: t.ids.map(id => join(ROOT, 'voices', v.key, `${id}.mp3`)) })))

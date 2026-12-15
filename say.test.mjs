@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sino, duration, announce, startText, clockText, CLIPS, toText, startClips, announceClips, clockClips, doneClips, leftClips, ACTS, MARKS } from './say.js';
+import { sino, duration, announce, startText, clockText, CLIPS, toText, startClips, announceClips, clockClips, doneClips, leftClips, ACTS, MARKS, STEPS, ROUTINES, WAITS, PASTIMES, waitClips } from './say.js';
 
 test('한자어 수', () => {
   assert.deepEqual([1, 5, 10, 15, 20, 30, 45, 99].map(sino), ['일', '오', '십', '십오', '이십', '삼십', '사십오', '구십구']);
@@ -43,6 +43,17 @@ test('활동 카드 — 무엇을 할 시간인지 말하고, 끝나면 다음 �
   assert.equal(new Set(ACTS.map(a => a.key)).size, ACTS.length);
 });
 
+test('순서판 — 타이머 없는 일은 무엇을 할지만, 기다리기는 무엇이 끝날 때까지인지', () => {
+  assert.equal(startText(0, 'toilet'), '화장실 갈 시간이에요');
+  assert.equal(startText(300, 'dress'), '옷 입을 시간이에요 오 분 타이머를 시작해요');
+  assert.equal(toText(waitClips('car', 600)), '도착할 때까지 기다려요 십 분 타이머를 시작해요');
+  assert.equal(new Set(STEPS.map(a => a.key)).size, STEPS.length);
+  for (const r of ROUTINES) for (const [k, m] of r.steps) {
+    assert.ok(STEPS.some(a => a.key === k), k);
+    assert.ok(Number.isInteger(m) && m >= 0 && m <= 99, `${k} ${m}`);
+  }
+});
+
 test('원판을 누르면 — 분은 반올림, 1분 아래는 곧 끝나요', () => {
   assert.equal(toText(leftClips(102)), '이 분 남았어요'); // 1:42
   assert.equal(toText(leftClips(89)), '일 분 남았어요');
@@ -68,19 +79,22 @@ test('녹음 조각 — 필요한 조각이 다 있고, 이어 붙이면 기기 
   const need = new Set();
   for (let min = 1; min <= 99; min++) {
     const total = min * 60;
-    for (const act of ['timer', ...ACTS.map(a => a.key)]) [...startClips(total, act), ...doneClips(act)].forEach(id => need.add(id));
+    for (const act of ['timer', ...STEPS.map(a => a.key)]) [...startClips(total, act), ...doneClips(act)].forEach(id => need.add(id));
+    for (const w of WAITS) waitClips(w.key, total).forEach(id => need.add(id));
     for (let s = total; s >= 0; s--) {
       for (const marks of Object.values(MARKS)) announceClips(s, total, marks).forEach(id => need.add(id));
       leftClips(s).forEach(id => need.add(id));
     }
   }
-  need.add('good'); // 다 했어요 버튼
+  for (const a of STEPS) startClips(0, a.key).forEach(id => need.add(id)); // 순서판의 타이머 없는 일
+  for (const p of PASTIMES) need.add(`p_${p.key}`);
+  for (const id of ['good', 'alldone', 'thanks', 'sticker']) need.add(id); // 다 했어요 · 순서 끝 · 기다리기 끝 · 별 스티커
   for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m++) {
     clockClips(h, m).forEach(id => need.add(id));
     assert.equal(toText(clockClips(h, m)), `지금은 ${clockText(h, m)}이에요`);
   }
   assert.deepEqual([...need].filter(id => !(id in CLIPS)), []);
   assert.deepEqual(Object.keys(CLIPS).filter(id => !need.has(id)), []); // 안 쓰는 조각을 녹음하느라 크레딧을 쓰지 않게
-  assert.equal(Object.keys(CLIPS).length, 308);
+  assert.equal(Object.keys(CLIPS).length, 323);
   assert.equal(toText(startClips(300)), '오 분 타이머를 시작해요');
 });

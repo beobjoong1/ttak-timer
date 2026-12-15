@@ -35,7 +35,7 @@
 
   .top { position: relative; width: 100%; display: flex; justify-content: center; }
   .tabs { display: flex; background: var(--paper); border: 3px solid var(--ink); border-radius: 999px; padding: 4px; }
-  .tabs button { border: 0; background: none; border-radius: 999px; padding: 8px 26px; font-size: 20px; }
+  .tabs button { border: 0; background: none; border-radius: 999px; padding: 8px clamp(12px, 4vw, 26px); font-size: 20px; }
   .tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
   /* 부모 설정은 구석에 흐리게, 꾹 눌러야 열린다 */
   .gear {
@@ -135,7 +135,7 @@
   .rows { display: flex; flex-direction: column; gap: 16px; font-size: 19px; }
   .rows > label, .rows > .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .seg { display: flex; border: 3px solid var(--ink); border-radius: 999px; overflow: hidden; background: var(--paper); }
-  .seg label { padding: 6px 14px; cursor: pointer; }
+  .seg label { padding: 6px 10px; cursor: pointer; }
   .seg input { position: absolute; opacity: 0; pointer-events: none; }
   .seg label:has(input:checked) { background: var(--ink); color: var(--paper); }
   .seg label:has(input:focus-visible) { outline: 4px solid var(--hour); outline-offset: -4px; }
@@ -155,6 +155,100 @@
   .chips button { background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; padding: 6px 12px; font-size: 18px; }
   .chips button[aria-pressed="true"] { background: var(--pick); }
 
+  /* 2단계 — 순서판 · 기다리기 · 그림 모양 · 별 스티커 · 부모 목소리 */
+  .controls { flex-wrap: wrap; justify-content: center; }
+  body[data-mode="routine"][data-state="running"] #go, body[data-state="task"] #reset { display: block; }
+  body[data-mode="routine"] .dial { --size: min(76vw, 40dvh, 400px); }
+  body[data-state="task"] #time { display: none; }
+
+  .steps { display: none; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  body[data-mode="routine"] .steps { display: flex; }
+  /* 일이 8개여도 한 줄에 들어가게 칸 크기를 일 수로 나눈다 */
+  .steps span {
+    --w: min(42px, calc((92vw - 70px) / var(--n, 6)));
+    position: relative; display: grid; place-items: center; width: var(--w); height: var(--w);
+    border: 3px solid var(--ink); border-radius: 12px; background: var(--paper); font-size: calc(var(--w) * .66);
+  }
+  .steps .now { background: var(--pick); scale: 1.15; margin: 0 4px; }
+  .steps .ok .ico { opacity: .35; }
+  .steps .ok::after {
+    content: "✓"; position: absolute; right: -8px; bottom: -8px; width: 22px; height: 22px; border: 2px solid var(--ink);
+    border-radius: 50%; background: #3CC46A; color: var(--paper); font: bold 13px/18px system-ui, sans-serif; text-align: center;
+  }
+
+  /* 원판 대신 그림: 거북이가 집에 가고, 케이크가 한 조각씩 없어진다. 순서판의 타이머 없는 일은 그림 하나만 크게. */
+  .big, .scene { position: absolute; display: none; }
+  .big { inset: 18%; width: 64%; height: 64%; }
+  .scene { inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+  body[data-theme="turtle"] .scene.turtle, body[data-theme="cake"] .scene.cake { display: block; }
+  body:not([data-theme="dial"]) .dial::before, body:not([data-theme="dial"]) .disk,
+  body:not([data-theme="dial"]) .knob, body:not([data-theme="dial"]) .done { display: none; }
+  body[data-state="task"] .dial .scene, body[data-state="task"] .dial::before,
+  body[data-state="task"] .disk, body[data-state="task"] .knob { display: none; }
+  body[data-state="task"] .big { display: block; }
+  body[data-state="running"] .turtle .bob { animation: bob .6s ease-in-out infinite alternate; }
+  .cake .slice { transition: opacity .6s, scale .6s; transform-box: fill-box; transform-origin: center; }
+  .cake .slice.gone { opacity: 0; scale: .4; }
+  @keyframes bob { to { translate: 0 -1.5px; } }
+
+  .picks { display: none; gap: 10px; }
+  body[data-mode="wait"]:is([data-state="running"], [data-state="paused"]) .picks { display: flex; }
+  .picks .card { width: 96px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+
+  .seqs { display: flex; flex-direction: column; gap: 16px; width: min(92vw, 420px); }
+  .seqcard {
+    display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 14px; padding: 14px 18px;
+    border: 3px solid var(--ink); border-radius: 22px; background: var(--paper); box-shadow: 0 5px 0 var(--ink);
+    text-align: left; font-size: 28px; line-height: 1.1;
+  }
+  .seqcard > .ico { grid-row: span 2; font-size: 64px; }
+  .seqcard .mini { display: flex; flex-wrap: wrap; gap: 3px; font-size: 26px; }
+  .seqcard:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .seqcard.holding { background: var(--pick); transition: background-color var(--hold, .6s) linear; }
+
+  .board {
+    position: absolute; left: 0; top: 50%; translate: 0 -50%; display: flex; align-items: center; gap: 4px;
+    padding: 4px 12px 4px 8px; border: 3px solid var(--ink); border-radius: 999px; background: var(--paper); font-size: 20px;
+  }
+  .board[hidden] { display: none; }
+  .st, .slots .on { color: var(--pick); -webkit-text-stroke: 1.5px var(--ink); }
+  dialog h2 .st { font-size: 36px; }
+  .board.pop { animation: pop .6s cubic-bezier(.3, 1.7, .5, 1); }
+  .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; justify-items: center; }
+  .slots span {
+    display: grid; place-items: center; width: 48px; height: 48px; border: 3px dashed var(--ink); border-radius: 50%;
+    font-size: 32px; line-height: 1; opacity: .45;
+  }
+  .slots .on { border-style: solid; background: var(--paper); opacity: 1; }
+  #clearStars { display: block; margin: 14px auto 0; min-width: 0; padding: 8px 22px; font-size: 18px; }
+  #clearStars[hidden] { display: none; }
+
+  .mine { margin-top: 22px; text-align: center; font-size: 19px; }
+  .mine .chips { margin-top: 8px; }
+  .mine .note { margin-top: 8px; }
+  .chips #rec.on { background: var(--min); color: var(--paper); }
+
+  .route { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .route li { display: flex; align-items: center; gap: 5px; }
+  .route li > .ico { font-size: 34px; }
+  .route .nm { flex: 1; min-width: 0; font-size: 16px; }
+  .route .mn { min-width: 3.4em; text-align: center; font-size: 16px; }
+  .route button {
+    flex: none; width: 34px; height: 34px; padding: 0; border: 3px solid var(--ink); border-radius: 50%;
+    background: var(--paper); font-size: 15px;
+  }
+  .adds { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .adds button {
+    display: grid; place-items: center; width: 50px; height: 50px; padding: 0;
+    border: 3px solid var(--ink); border-radius: 14px; background: var(--paper); font-size: 34px;
+  }
+  .sub { margin: 18px 0 8px; text-align: center; font-size: 18px; }
+  #routed { padding: 18px 14px; }
+  .pair { display: flex; justify-content: center; gap: 10px; }
+  .pair .close { margin: 20px 0 0; }
+  .close.ghost { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); }
+
   @media (orientation: landscape) {
     section { flex-direction: row; gap: clamp(24px, 6vw, 72px); }
     .dial { --size: min(42vw, 62dvh, 460px); }
@@ -170,6 +264,11 @@
     .cards { gap: 6px; width: min(52vw, 400px); }
     .card { min-height: 0; padding: 4px; flex-direction: row; font-size: 16px; }
     .card .ico { font-size: 26px; } .card .mn { display: none; }
+    /* 가로로 누운 폰: 순서 카드를 세 칸으로 */
+    .seqs { flex-direction: row; width: min(96vw, 900px); gap: 12px; }
+    .seqcard { flex: 1; grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 12px; font-size: 24px; }
+    .seqcard > .ico { grid-row: auto; font-size: 52px; }
+    .seqcard .mini { justify-content: center; font-size: 22px; }
   }
   /* 키 작은 폰(360×740 등)에서도 카드 세 줄이 스크롤 없이 들어가게 */
   @media (orientation: portrait) and (max-height: 780px) {
@@ -184,12 +283,14 @@
   }
 </style>
 </head>
-<body data-state="idle">
+<body data-state="idle" data-mode="single" data-theme="dial">
   <header class="top">
     <nav class="tabs" role="tablist" aria-label="화면">
       <button role="tab" aria-selected="true" aria-controls="timer" data-show="timer">타이머</button>
+      <button role="tab" aria-selected="false" aria-controls="seq" data-show="seq">순서</button>
       <button role="tab" aria-selected="false" aria-controls="clock" data-show="clock">시계</button>
     </nav>
+    <button class="board" id="board" hidden aria-label="별 스티커판 보기"><span class="st" aria-hidden="true">★</span><span id="boardN">0</span></button>
     <button class="gear" id="gear" aria-label="부모 설정 — 꾹 누르기"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg></button>
   </header>
   <p class="hint" id="novoice" role="status" hidden></p>
@@ -198,11 +299,40 @@
   <main>
     <section id="timer" role="tabpanel">
       <div class="stage">
+        <div class="steps" id="steps"></div>
         <div class="what"><svg class="ico" aria-hidden="true"><use id="whatIco" href="#i-brush"/></svg><span id="whatName"></span></div>
         <button class="dial" id="dial" aria-label="남은 시간 듣기">
           <span class="disk"></span>
           <span class="knob"></span>
           <span class="done" aria-hidden="true">끝!</span>
+          <svg class="big" aria-hidden="true"><use id="bigIco" href="#i-toilet"/></svg>
+          <svg class="scene turtle" viewBox="-50 -50 100 100" aria-hidden="true">
+            <clipPath id="faceClip"><circle r="50"/></clipPath>
+            <g clip-path="url(#faceClip)">
+              <rect x="-50" y="-50" width="100" height="100" fill="#C8EDB0"/>
+              <path id="road" d="M-30 24C-12 34 4 22-4 8S6-16 23-12" fill="none" stroke="#F4DFB2" stroke-width="12" stroke-linecap="round"/>
+              <path d="M-30 24C-12 34 4 22-4 8S6-16 23-12" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 4"/>
+              <g stroke="#24305E" stroke-width="2" stroke-linejoin="round">
+                <rect x="13" y="-25" width="20" height="14" fill="#fff"/>
+                <path d="M10-25L23-37 36-25z" fill="#FF8A65"/>
+                <rect x="20" y="-19" width="6" height="8" fill="#FFB020"/>
+              </g>
+              <g id="turtle" transform="translate(-30 24)">
+                <g class="bob" stroke="#24305E" stroke-linejoin="round">
+                  <ellipse cx="-6" cy="1" rx="3" ry="2.6" fill="#8FD86E" stroke-width="1.5"/>
+                  <ellipse cx="6" cy="1" rx="3" ry="2.6" fill="#8FD86E" stroke-width="1.5"/>
+                  <circle cx="11.5" cy="-5" r="4" fill="#8FD86E" stroke-width="1.5"/>
+                  <circle cx="13" cy="-6" r=".9" fill="#24305E" stroke="none"/>
+                  <path d="M-11 0A11 10 0 0 1 11 0z" fill="#3CC46A" stroke-width="2"/>
+                  <path d="M-5 0l2-5h6l2 5M-3-5l3-4 3 4" fill="none" stroke-width="1.2"/>
+                </g>
+              </g>
+            </g>
+          </svg>
+          <svg class="scene cake" viewBox="-50 -50 100 100" aria-hidden="true">
+            <circle r="42" fill="none" stroke="#24305E" stroke-opacity=".2" stroke-width="2" stroke-dasharray="2 3"/>
+            <g id="slices" stroke="#24305E" stroke-width="1.6" stroke-linejoin="round"></g>
+          </svg>
           <span class="stars" aria-hidden="true"><span style="--a:0deg">★</span><span style="--a:60deg">★</span><span style="--a:120deg">★</span><span style="--a:180deg">★</span><span style="--a:240deg">★</span><span style="--a:300deg">★</span></span>
         </button>
       </div>
@@ -214,7 +344,12 @@
           <button class="hold" id="reset">꾹 눌러 처음으로</button>
         </div>
         <div class="cards" id="cards" role="group" aria-label="무엇을 할 시간인지 고르기"></div>
+        <div class="picks" id="picks" role="group" aria-label="기다리는 동안 할 일 고르기"></div>
       </div>
+    </section>
+
+    <section id="seq" role="tabpanel" hidden>
+      <div class="seqs" id="seqs" role="group" aria-label="순서판과 기다리기"></div>
     </section>
 
     <section id="clock" role="tabpanel" hidden>
@@ -246,9 +381,19 @@
           <label><input type="radio" name="marks" value="few">가끔</label>
         </div>
       </div>
+      <div class="row" role="radiogroup" aria-labelledby="themeLabel">
+        <span id="themeLabel">모양</span>
+        <div class="seg">
+          <label><input type="radio" name="theme" value="dial">원판</label>
+          <label><input type="radio" name="theme" value="turtle">거북이</label>
+          <label><input type="radio" name="theme" value="cake">케이크</label>
+        </div>
+      </div>
+      <label>별 스티커 <input type="checkbox" id="stickOn"></label>
     </div>
+    <button class="hold" id="clearStars" hidden>꾹 눌러 별 지우기</button>
     <p class="note" id="marksNote"></p>
-    <p class="note">활동 카드를 꾹 누르면 시간을 바꿀 수 있어요.</p>
+    <p class="note">활동 카드를 꾹 누르면 시간과 끝날 때 내 목소리를, 순서 카드를 꾹 누르면 순서를 바꿀 수 있어요.</p>
     <form method="dialog"><button class="close">닫기</button></form>
   </dialog>
 
@@ -260,7 +405,34 @@
       <button class="step" id="plus" aria-label="1분 늘리기">+1</button>
     </div>
     <div class="chips" id="chips" role="group" aria-label="시간 고르기"></div>
+    <div class="mine" role="group" aria-labelledby="mineLabel">
+      <span id="mineLabel">끝날 때 내 목소리</span>
+      <div class="chips"><button id="rec">● 녹음</button><button id="hear">▶ 듣기</button><button id="drop">지우기</button></div>
+      <p class="note" id="mineNote" role="status"></p>
+    </div>
     <form method="dialog"><button class="close">다 됐어요</button></form>
+  </dialog>
+
+  <dialog id="routed" aria-labelledby="routedTitle">
+    <h2 id="routedTitle"><svg class="ico" aria-hidden="true"><use id="routedIco" href="#i-sun"/></svg><span id="routedName"></span></h2>
+    <ol class="route" id="routeList"></ol>
+    <p class="sub">더하기</p>
+    <div class="adds" id="routeAdd"></div>
+    <form method="dialog"><button class="close">다 됐어요</button></form>
+  </dialog>
+
+  <dialog id="waitset" aria-labelledby="waitTitle">
+    <h2 id="waitTitle"><svg class="ico" aria-hidden="true"><use href="#i-wait"/></svg>무엇을 기다려요?</h2>
+    <div class="grid3" id="waitWhat" role="group" aria-label="무엇을 기다리나요"></div>
+    <div class="chips" id="waitChips" role="group" aria-label="몇 분"></div>
+    <form method="dialog" class="pair"><button class="close ghost">닫기</button><button class="close" id="waitGo">시작</button></form>
+  </dialog>
+
+  <dialog id="stickers" aria-labelledby="stickTitle">
+    <h2 id="stickTitle"><span class="st" aria-hidden="true">★</span>별 스티커</h2>
+    <div class="slots" id="slots" role="img"></div>
+    <p class="note" id="stickNote"></p>
+    <form method="dialog"><button class="close">닫기</button></form>
   </dialog>
 
   <!-- 활동 그림. 이모지는 폰마다 다르게 그려져서 직접 그린다. -->
@@ -311,6 +483,65 @@
       <path fill="#3CC46A" stroke="none" d="M24 27V14a13 13 0 0 1 13 13z"/>
       <circle cx="24" cy="27" r="2.5" fill="#24305E" stroke="none"/>
     </symbol>
+    <symbol id="i-toilet" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="7" y="5" width="14" height="19" rx="3" fill="#fff"/>
+      <path fill="#fff" d="M5 24h38c0 8-6 13-14 13l1 6H15l2-7C10 34 5 30 5 24z"/>
+      <path fill="#7FC8FF" stroke="none" d="M23 27h15c-1 3-4 5-8 5s-6-2-7-5z"/>
+      <path class="ln" d="M11 10h6"/>
+    </symbol>
+    <symbol id="i-bag" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path class="ln" d="M18 11V8a6 6 0 0 1 12 0v3"/>
+      <rect x="8" y="11" width="32" height="33" rx="10" fill="#FF8A3D"/>
+      <rect x="14" y="27" width="20" height="12" rx="3" fill="#FFD23F"/>
+      <path class="ln" d="M14 31h20"/>
+    </symbol>
+    <symbol id="i-shoes" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#2F7BFF" d="M5 33V17c0-2 1-3 3-3h7c1 4 4 7 9 7h2l13 6c3 1 5 3 5 6z"/>
+      <path fill="#fff" d="M4 33h41v4c0 2-1 3-3 3H7c-2 0-3-1-3-3z"/>
+      <path class="ln" stroke="#fff" stroke-width="2.5" d="M22 23l-2 3M27 24l-2 3"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path class="ln" d="M24 3v5M24 40v5M3 24h5M40 24h5M9.2 9.2l3.5 3.5M35.3 35.3l3.5 3.5M9.2 38.8l3.5-3.5M35.3 12.7l3.5-3.5"/>
+      <circle cx="24" cy="24" r="11" fill="#FFB020"/>
+    </symbol>
+    <symbol id="i-wait" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#fff" d="M13 6h22c0 10-7 13-7 18s7 8 7 18H13c0-10 7-13 7-18s-7-8-7-18z"/>
+      <path fill="#FFB020" stroke="none" d="M17 13h14c-1 3-4 6-7 8-3-2-6-5-7-8zM16 40c1-4 4-7 8-8 4 1 7 4 8 8z"/>
+      <path class="ln" d="M9 5h30M9 43h30"/>
+    </symbol>
+    <symbol id="i-call" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="9" y="4" width="22" height="40" rx="5" fill="#fff"/>
+      <rect x="13" y="9" width="14" height="25" rx="2" fill="#7FC8FF"/>
+      <circle cx="20" cy="39" r="1.8" fill="#24305E" stroke="none"/>
+      <path class="ln" d="M36 17c2 2 2 6 0 8M41 13c4 5 4 11 0 16"/>
+    </symbol>
+    <symbol id="i-cook" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path class="ln" d="M17 4c-2 3 2 5 0 8M24 4c-2 3 2 5 0 8M31 4c-2 3 2 5 0 8M4 24h5M39 24h5"/>
+      <path fill="#FF6B6B" d="M9 19h30v15c0 5-4 9-9 9H18c-5 0-9-4-9-9z"/>
+      <rect x="7" y="15" width="34" height="5" rx="2.5" fill="#fff"/>
+    </symbol>
+    <symbol id="i-car" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#FF6B6B" d="M4 33v-8c0-2 1-3 3-3h3l5-8c1-1 2-2 4-2h11c2 0 3 1 4 2l5 8h3c2 0 3 1 3 3v8z"/>
+      <path fill="#7FC8FF" d="M15 22l4-6h4v6zM27 22v-6h4l4 6z"/>
+      <circle cx="14" cy="34" r="5" fill="#fff"/>
+      <circle cx="34" cy="34" r="5" fill="#fff"/>
+    </symbol>
+    <symbol id="i-draw" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#B48CFF" d="M16 24L34 6l8 8-18 18z"/>
+      <path fill="#FFE0B8" d="M16 24l8 8-14 6z"/>
+      <path class="ln" d="M30 10l8 8"/>
+      <path class="ln" stroke="#B48CFF" d="M5 44c5-3 9 0 14-2"/>
+    </symbol>
+    <symbol id="i-book" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#fff" d="M24 12c-5-4-12-5-19-4v30c7-1 14 0 19 4 5-4 12-5 19-4V8c-7-1-14 0-19 4z"/>
+      <path class="ln" d="M24 12v30"/>
+      <path class="ln" stroke="#2F7BFF" stroke-width="2" d="M10 16c4 0 7 1 9 2M10 22c4 0 7 1 9 2M29 18c2-1 5-2 9-2M29 24c2-1 5-2 9-2"/>
+    </symbol>
+    <symbol id="i-song" viewBox="0 0 48 48" stroke="#24305E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path class="ln" d="M17 36V10l22-5v26M17 17l22-5"/>
+      <ellipse cx="12" cy="36" rx="6" ry="5" fill="#B48CFF"/>
+      <ellipse cx="34" cy="31" rx="6" ry="5" fill="#B48CFF"/>
+    </symbol>
     <symbol id="i-gear" viewBox="0 0 48 48" stroke="#24305E" fill="none">
       <circle cx="24" cy="24" r="16" stroke-width="8" stroke-dasharray="6.28 6.28"/>
       <circle cx="24" cy="24" r="12" stroke-width="5"/>
@@ -319,7 +550,7 @@
   </svg>
 
 <script type="module">
-import { CLIPS, ACTS, MARKS, toText, startClips, doneClips, announceClips, leftClips, clockClips, clockText } from './say.js';
+import { CLIPS, ACTS, STEPS, ROUTINES, WAITS, PASTIMES, MARKS, toText, startClips, waitClips, doneClips, announceClips, leftClips, clockClips, clockText } from './say.js';
 
 const $ = id => document.getElementById(id);
 const tts = window.speechSynthesis;
@@ -329,6 +560,11 @@ const keep = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 // 활동 카드 + 그냥 타이머. 카드마다 시간을 따로 기억한다.
 const TIMER = { key: 'timer', name: '타이머', min: 5 };
 const CARDS = [...ACTS, TIMER];
+const STEP = Object.fromEntries(STEPS.map(a => [a.key, a]));
+let run = null; // 순서판·기다리기가 도는 중이면 { kind: 'routine' | 'wait', ... }, 그냥 카드면 null
+let theme = read('theme', 'dial'), stickOn = read('stickOn', false), stickers = read('stickers', 0);
+if (!['dial', 'turtle', 'cake'].includes(theme)) theme = 'dial';
+document.body.dataset.theme = theme;
 const mins = read('mins', {});
 const old = Number(localStorage.getItem('total')); // 카드 전의 판에서 쓰던 시간은 그냥 타이머로 옮긴다
 if (mins.timer == null && old >= 60 && old <= 99 * 60) mins.timer = old / 60;
@@ -385,11 +621,18 @@ function ctx() {
   return audio;
 }
 
+// 부모 목소리: 카드마다 끝날 때 한마디를 녹음해 이 기기의 캐시 저장소에만 둔다(sw.js 가 버전을 올려도 안 지운다).
+const MINE = 'ttak-mine';
+const mine = new Set();
+const box = () => caches.open(MINE);
+if (globalThis.caches) box().then(c => c.keys()).then(rs => { for (const r of rs) mine.add(new URL(r.url).pathname.split('/').pop()); }).catch(() => {});
+const isMine = id => id.startsWith('mine_');
+
 function load(id) {
-  const url = `voices/${voice}/${id}.mp3`;
+  const url = isMine(id) ? `mine/${id.slice(5)}` : `voices/${voice}/${id}.mp3`;
   if (!clips.has(url)) {
-    clips.set(url, fetch(url)
-      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    clips.set(url, (isMine(id) ? box().then(c => c.match(url)) : fetch(url))
+      .then(r => { if (!r?.ok) throw new Error(r?.status); return r.arrayBuffer(); })
       .then(b => ctx().decodeAudioData(b))
       .catch(e => { clips.delete(url); throw e; }));
   }
@@ -397,16 +640,19 @@ function load(id) {
 }
 
 // 타이머 중 말은 제때 나와야 하니 미리 받아 둔다
-function preload() {
+const startLine = () => (run?.kind === 'wait' ? waitClips(run.w.key, total) : [...(run?.praise ? ['good'] : []), ...startClips(total, act.key)]);
+const doneLine = () => (run?.kind === 'wait' ? ['thanks'] : mine.has(act.key) ? [`mine_${act.key}`] : doneClips(act.key));
+function preload(extra = []) {
   if (!voice) return;
-  const ids = [...startClips(total, act.key), ...doneClips(act.key), 'good', 'soon',
+  const ids = [...startLine(), ...doneLine(), ...extra, 'good', 'soon', ...(stickOn ? ['sticker'] : []),
     ...MARKS[marks].map(s => announceClips(s, Infinity, MARKS[marks])[0]), ...Object.keys(CLIPS).filter(id => /^c\d/.test(id))];
   for (const id of ids) load(id).catch(() => {});
 }
 
 async function talk(ids, cut) {
   if (!ids.length) return;
-  if (!voice) return speak(toText(ids), cut);
+  const said = toText(ids.map(id => (isMine(id) ? doneClips(id.slice(5))[0] : id))); // 부모 목소리를 못 틀면 그 카드의 끝 말로
+  if (!voice && !ids.some(isMine)) return speak(said, cut);
   if (cut) hush();
   const my = hushed;
   try {
@@ -423,7 +669,7 @@ async function talk(ids, cut) {
       t += b.duration;
     }
   } catch {
-    if (my === hushed) speak(toText(ids), cut); // 녹음을 못 받으면 기기 목소리로
+    if (my === hushed) speak(said, cut); // 녹음을 못 받으면 기기 목소리로
   }
 }
 
@@ -476,10 +722,11 @@ async function keepAwake() {
 
 function frame() {
   if (endAt) leftMs = Math.max(0, endAt - Date.now());
-  const sec = Math.ceil(leftMs / 1000), p = leftMs / (total * 1000);
+  const sec = Math.ceil(leftMs / 1000), p = total ? leftMs / (total * 1000) : 0;
   const text = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   $('dial').style.setProperty('--p', p);
-  $('dial').dataset.zone = p > 0.5 ? 'go' : p > 0.2 ? 'soon' : 'end';
+  $('dial').dataset.zone = !total || p > 0.5 ? 'go' : p > 0.2 ? 'soon' : 'end';
+  drawScene(p);
   $('time').textContent = text;
   document.title = endAt ? `${text} 남음 - 똑딱 타이머` : '똑딱 타이머';
   if (!endAt || sec === spoken) return;
@@ -491,14 +738,26 @@ function frame() {
 const state = () => document.body.dataset.state;
 function setState(s) {
   document.body.dataset.state = s;
-  $('go').textContent = { idle: '시작', paused: '계속', done: '다 했어요' }[s] ?? '';
-  // 도는 동안 아이가 탭을 눌러 화면이 바뀌지 않게
-  for (const t of document.querySelectorAll('[role=tab]')) t.disabled = s === 'running';
+  $('go').textContent = { idle: '시작', paused: '계속', done: run?.end ? '처음으로' : '다 했어요', running: '다 했어요', task: '다 했어요' }[s];
+  // 도는 동안, 순서판·기다리기 중에는 아이가 탭을 눌러 화면이 바뀌지 않게
+  for (const t of document.querySelectorAll('[role=tab]')) t.disabled = s === 'running' || !!run;
+}
+
+// 거북이는 길 위 남은 몫만큼, 케이크는 8조각 중 남은 만큼
+const slices = [];
+function drawScene(p) {
+  if (theme === 'cake') slices.forEach((g, i) => g.classList.toggle('gone', i < 8 - Math.ceil(p * 8)));
+  if (theme !== 'turtle') return;
+  try {
+    const road = $('road'), pt = road.getPointAtLength((1 - p) * road.getTotalLength());
+    $('turtle').setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+  } catch { /* 숨은 화면에서는 길이를 못 재는 브라우저가 있다 — 보일 때 다시 그린다 */ }
 }
 
 // 지금 고른 활동을 화면에 보인다
 function showAct() {
   $('whatIco').setAttribute('href', `#i-${act.key}`);
+  $('bigIco').setAttribute('href', `#i-${act.key}`);
   $('whatName').textContent = act.name;
   for (const b of $('cards').children) {
     const c = CARDS.find(x => x.key === b.dataset.key);
@@ -520,7 +779,7 @@ function start() {
   ctx().resume();
   preload();
   if (leftMs === 0) leftMs = total * 1000;
-  if (leftMs === total * 1000) talk(startClips(total, act.key), true);
+  if (leftMs === total * 1000) talk(startLine(), true);
   spoken = Math.ceil(leftMs / 1000);
   endAt = Date.now() + leftMs;
   tick = setInterval(frame, 100);
@@ -530,15 +789,102 @@ function start() {
 }
 function stop() { clearInterval(tick); clearTimeout(doneVoice); endAt = 0; lock?.release(); lock = null; }
 function pause() { frame(); if (!endAt) return; stop(); hush(); setState('paused'); }
-function finish() {
+function finish() { celebrate(doneLine()); }
+function celebrate(line) {
   stop();
   chime();
   if (buzz) navigator.vibrate?.([400, 150, 400]);
-  doneVoice = setTimeout(() => talk(doneClips(act.key), true), 1900);
+  doneVoice = setTimeout(() => talk(line, true), 1900);
   setState('done');
   frame();
 }
 function reset() { stop(); hush(); total = minOf(act) * 60; leftMs = total * 1000; setState('idle'); frame(); }
+
+// 순서판: 지금 할 일을 크게, 앞뒤 일은 위에 작게. 아이가 "다 했어요"를 누르면 다음 일로 간다.
+const routines = read('routines', {});
+const stepsOf = r => (routines[r.key] ?? r.steps).filter(([k]) => STEP[k]);
+function startRoutine(r) {
+  stop(); hush();
+  run = { kind: 'routine', r, steps: stepsOf(r), at: 0, praise: false, end: false };
+  document.body.dataset.mode = 'routine';
+  showTab('timer');
+  ctx().resume();
+  preload([...run.steps.flatMap(([k, m]) => [...startClips(m * 60, k), ...doneClips(k)]), 'alldone']);
+  runStep();
+}
+function runStep() {
+  const [key, min] = run.steps[run.at];
+  act = STEP[key];
+  total = min * 60;
+  leftMs = total * 1000;
+  showAct(); showSteps();
+  if (min) return start();
+  stop(); hush();
+  talk(startLine(), true);
+  setState('task');
+  frame();
+}
+function nextStep() {
+  const early = state() !== 'done'; // 타이머가 끝났으면 끝 말에서 이미 칭찬했다
+  stop(); hush();
+  if (++run.at < run.steps.length) { run.praise = early; return runStep(); }
+  run.end = true;
+  showSteps();
+  leftMs = 0;
+  celebrate(['alldone', ...addSticker()]);
+}
+function showSteps() {
+  $('steps').style.setProperty('--n', run?.steps?.length ?? 6);
+  $('steps').replaceChildren(...(run?.kind !== 'routine' ? [] : run.steps.map(([k], i) => {
+    const s = document.createElement('span');
+    s.className = i < run.at ? 'ok' : i === run.at ? 'now' : '';
+    s.setAttribute('role', 'img');
+    s.setAttribute('aria-label', `${STEP[k].name}${i < run.at ? ' 다 함' : i === run.at ? ' 지금' : ''}`);
+    s.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg>`;
+    return s;
+  })));
+}
+
+// 기다리기: 무엇이 끝날 때까지인지 보이고, 기다리는 동안 할 일을 아이가 고른다
+function startWait(w, min) {
+  stop(); hush();
+  run = { kind: 'wait', w, pick: null };
+  document.body.dataset.mode = 'wait';
+  act = { key: w.key, name: w.label, min };
+  total = min * 60;
+  leftMs = total * 1000;
+  showAct(); showPicks(); showTab('timer');
+  ctx().resume();
+  preload([...PASTIMES.map(p => `p_${p.key}`)]);
+  start();
+}
+function showPicks() { for (const b of $('picks').children) b.setAttribute('aria-pressed', run?.pick === b.dataset.key); }
+
+// 순서판·기다리기를 끝내고 순서 화면으로
+function quit() {
+  run = null;
+  document.body.dataset.mode = 'single';
+  act = CARDS.find(c => c.key === read('act')) ?? ACTS[0];
+  showSteps(); showAct(); reset(); showTab('seq');
+}
+
+// 별 스티커: 다 했어요 · 순서 끝 · 기다리기 끝에 하나. 열 개면 다 찬다(지우기는 부모 설정).
+function showBoard() {
+  $('board').hidden = $('clearStars').hidden = !stickOn;
+  $('boardN').textContent = stickers;
+  $('slots').setAttribute('aria-label', `별 ${stickers}개`);
+  $('slots').replaceChildren(...Array.from({ length: 10 }, (_, i) => Object.assign(document.createElement('span'), i < stickers ? { className: 'on', textContent: '★' } : {})));
+  $('stickNote').textContent = stickers >= 10 ? '열 개를 다 모았어요!' : `${10 - stickers}개 더 모으면 판이 다 차요.`;
+}
+function addSticker() {
+  if (!stickOn || stickers >= 10) return [];
+  keep('stickers', ++stickers);
+  showBoard();
+  $('board').classList.remove('pop');
+  void $('board').offsetWidth;
+  $('board').classList.add('pop');
+  return ['sticker'];
+}
 
 // 톡 = tap, 꾹(ms) = hold. 아이 손에 잘 안 눌리게 멈춤·처음으로·설정은 꾹 눌러야 된다.
 function press(el, { tap, hold, ms = 1000 }) {
@@ -572,21 +918,25 @@ for (const c of CARDS) {
 
 $('go').onclick = () => {
   const s = state();
-  if (s === 'idle') begin(act);
-  else if (s === 'paused') start();
-  else if (s === 'done') { reset(); ctx().resume(); talk(['good'], true); } // reset 이 소리를 끊으니 먼저
+  ctx().resume();
+  if (run?.kind === 'routine' && !run.end && s !== 'paused') return nextStep();
+  if (s === 'idle') return begin(act);
+  if (s === 'paused') return start();
+  if (s !== 'done') return;
+  // quit·reset 이 소리를 끊으니 말은 그 뒤에
+  if (run) { const line = run.kind === 'wait' ? addSticker() : []; quit(); talk(line, true); }
+  else { reset(); talk(['good', ...addSticker()], true); }
 };
 press($('pause'), { hold: pause });
-press($('reset'), { hold: reset });
+press($('reset'), { hold: () => (run ? quit() : reset()) });
 press($('gear'), { hold: () => $('settings').showModal() });
 
 // 아이가 원판을 누르면 남은 시간을 말해 준다. 카운트다운 중에는 끊지 않는다.
 $('dial').onclick = () => {
-  if (state() !== 'running' && state() !== 'paused') return;
-  const sec = Math.ceil(leftMs / 1000);
-  if (sec <= 10) return;
-  ctx().resume();
-  talk(leftClips(sec), true);
+  const s = state(), sec = Math.ceil(leftMs / 1000);
+  if (s === 'task') { ctx().resume(); talk(startLine(), true); } // 타이머 없는 일: 무엇을 할지 다시 말한다
+  else if ((s === 'running' || s === 'paused') && sec > 10) { ctx().resume(); talk(leftClips(sec), true); }
+  else return;
   $('dial').classList.remove('ping');
   void $('dial').offsetWidth;
   $('dial').classList.add('ping');
@@ -617,12 +967,176 @@ function showEdit() {
 }
 function openEdit(c) {
   editing = c;
+  $('mineNote').textContent = '녹음은 이 기기에만 남아요. 녹음하는 동안만 마이크를 켜요.';
+  showMine();
   $('editIco').setAttribute('href', `#i-${c.key}`);
   $('editName').textContent = `${c.name} — 몇 분?`;
   showEdit();
   $('edit').showModal();
 }
 $('minus').onclick = () => setMin(minOf(editing) - 1);
+
+// 끝날 때 내 목소리 — 6초까지. 마이크는 녹음 버튼을 누를 때만 켜고, 끝나면 바로 끈다.
+let rec = null;
+function showMine() {
+  const has = mine.has(editing.key);
+  $('rec').textContent = rec ? '■ 그만' : has ? '● 다시 녹음' : '● 녹음';
+  $('rec').classList.toggle('on', !!rec);
+  $('hear').disabled = $('drop').disabled = !has || !!rec;
+}
+$('rec').onclick = async () => {
+  if (rec) return rec.stop();
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !globalThis.caches) {
+    $('mineNote').textContent = '이 브라우저에서는 녹음할 수 없어요. 크롬이나 사파리에서 열어 주세요.';
+    return;
+  }
+  hush();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
+    $('mineNote').textContent = '마이크를 쓸 수 없어요. 브라우저 설정에서 이 사이트의 마이크를 허용해 주세요.';
+    return;
+  }
+  const key = editing.key, parts = [];
+  let limit = 0;
+  rec = new MediaRecorder(stream);
+  rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+  rec.onstop = async () => {
+    clearTimeout(limit);
+    for (const t of stream.getTracks()) t.stop();
+    rec = null;
+    if (parts.length) {
+      await (await box()).put(`mine/${key}`, new Response(new Blob(parts, { type: parts[0].type })));
+      mine.add(key);
+      clips.delete(`mine/${key}`);
+      $('mineNote').textContent = '저장했어요. 끝날 때 이 목소리가 나와요.';
+      ctx().resume();
+      talk([`mine_${key}`], true);
+    }
+    if (editing?.key === key) showMine();
+  };
+  rec.start();
+  limit = setTimeout(() => rec?.state === 'recording' && rec.stop(), 6000);
+  $('mineNote').textContent = '말하세요… (6초까지)';
+  showMine();
+};
+$('hear').onclick = () => { ctx().resume(); talk([`mine_${editing.key}`], true); };
+$('drop').onclick = async () => {
+  const key = editing.key;
+  await (await box()).delete(`mine/${key}`);
+  mine.delete(key);
+  clips.delete(`mine/${key}`);
+  $('mineNote').textContent = '지웠어요. 끝날 때 원래 목소리가 나와요.';
+  showMine();
+};
+$('edit').addEventListener('close', () => rec?.stop());
+
+// 순서 화면: 아침·저녁 순서판과 기다리기
+function showSeqs() {
+  for (const b of $('seqs').children) {
+    const r = ROUTINES.find(x => x.key === b.dataset.key);
+    if (r) b.querySelector('.mini').innerHTML = stepsOf(r).map(([k]) => `<svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg>`).join('');
+  }
+}
+for (const r of ROUTINES) {
+  const b = document.createElement('button');
+  b.className = 'seqcard';
+  b.dataset.key = r.key;
+  b.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-${r.icon}"/></svg><span>${r.name}</span><span class="mini"></span>`;
+  press(b, { tap: () => startRoutine(r), hold: () => openRouted(r), ms: 600 });
+  $('seqs').append(b);
+}
+{
+  const b = document.createElement('button');
+  b.className = 'seqcard';
+  b.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-wait"/></svg><span>기다리기</span><span class="mini">${WAITS.map(w => `<svg class="ico" aria-hidden="true"><use href="#i-${w.key}"/></svg>`).join('')}</span>`;
+  b.onclick = openWait;
+  $('seqs').append(b);
+}
+showSeqs();
+
+// 순서판 고치기 (부모): 일마다 시간(없음 = 다 했어요만), 앞으로, 빼기, 더하기. 1~8개.
+let editingR = null;
+const MSTEPS = [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60];
+function saveRoute(steps) { routines[editingR.key] = steps; keep('routines', routines); showRoute(); showSeqs(); }
+function showRoute() {
+  const steps = stepsOf(editingR);
+  $('routeList').replaceChildren(...steps.map(([k, m], i) => {
+    const li = document.createElement('li'), n = STEP[k].name;
+    li.dataset.i = i;
+    li.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg><span class="nm">${n}</span>`
+      + `<button data-do="less" aria-label="${n} 시간 줄이기"${m ? '' : ' disabled'}>−</button><span class="mn">${m ? `${m}분` : '없음'}</span>`
+      + `<button data-do="more" aria-label="${n} 시간 늘리기"${m >= 99 ? ' disabled' : ''}>+</button>`
+      + `<button data-do="up" aria-label="${n} 앞으로"${i ? '' : ' disabled'}>↑</button>`
+      + `<button data-do="drop" aria-label="${n} 빼기"${steps.length > 1 ? '' : ' disabled'}>✕</button>`;
+    return li;
+  }));
+  for (const b of $('routeAdd').children) b.disabled = steps.length >= 8;
+}
+$('routeList').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const i = +b.closest('li').dataset.i, op = b.dataset.do, steps = stepsOf(editingR).map(x => [...x]), m = steps[i][1];
+  if (op === 'less') steps[i][1] = [...MSTEPS].reverse().find(x => x < m) ?? 0;
+  if (op === 'more') steps[i][1] = MSTEPS.find(x => x > m) ?? Math.min(99, m + 1);
+  if (op === 'up') [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]];
+  if (op === 'drop') steps.splice(i, 1);
+  saveRoute(steps);
+  // 다시 그리면 누른 버튼이 사라지니 같은 자리로 초점을 돌려준다
+  const at = op === 'up' ? i - 1 : Math.min(i, steps.length - 1);
+  const next = $('routeList').querySelector(`li[data-i="${at}"] [data-do="${op}"]`);
+  (next && !next.disabled ? next : $('routeList').querySelector(`li[data-i="${at}"] [data-do="more"]`))?.focus();
+};
+for (const a of STEPS) {
+  const b = document.createElement('button');
+  b.setAttribute('aria-label', `${a.name} 더하기`);
+  b.title = a.name;
+  b.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-${a.key}"/></svg>`;
+  b.onclick = () => saveRoute([...stepsOf(editingR), [a.key, a.min]]);
+  $('routeAdd').append(b);
+}
+function openRouted(r) {
+  editingR = r;
+  $('routedIco').setAttribute('href', `#i-${r.icon}`);
+  $('routedName').textContent = `${r.name} — 순서`;
+  showRoute();
+  $('routed').showModal();
+}
+
+// 기다리기 고르기: 무엇을 · 몇 분. 마지막 고른 것을 기억한다.
+const waitPref = read('wait', { key: 'call', min: 5 });
+for (const w of WAITS) {
+  const b = document.createElement('button');
+  b.className = 'card';
+  b.dataset.key = w.key;
+  b.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-${w.key}"/></svg><span>${w.name}</span>`;
+  b.onclick = () => { waitPref.key = w.key; showWait(); };
+  $('waitWhat').append(b);
+}
+for (const m of [1, 2, 3, 5, 10, 15, 20, 30]) {
+  const b = document.createElement('button');
+  b.textContent = `${m}분`;
+  b.dataset.min = m;
+  b.onclick = () => { waitPref.min = m; showWait(); };
+  $('waitChips').append(b);
+}
+function showWait() {
+  for (const b of $('waitWhat').children) b.setAttribute('aria-pressed', b.dataset.key === waitPref.key);
+  for (const b of $('waitChips').children) b.setAttribute('aria-pressed', +b.dataset.min === waitPref.min);
+}
+function openWait() { showWait(); $('waitset').showModal(); }
+// 누른 그 순간에 시작해야 폰이 소리를 막지 않는다(닫힘 이벤트는 늦게 온다)
+$('waitGo').onclick = () => {
+  keep('wait', waitPref);
+  startWait(WAITS.find(w => w.key === waitPref.key) ?? WAITS[0], Math.min(99, Math.max(1, +waitPref.min || 5)));
+};
+for (const p of PASTIMES) {
+  const b = document.createElement('button');
+  b.className = 'card';
+  b.dataset.key = p.key;
+  b.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-${p.key}"/></svg><span>${p.name}</span>`;
+  b.onclick = () => { run.pick = p.key; showPicks(); ctx().resume(); talk([`p_${p.key}`], true); };
+  $('picks').append(b);
+}
 $('plus').onclick = () => setMin(minOf(editing) + 1);
 
 // 화면을 다녀오면 밀린 시간을 바로 따라잡고, 꺼졌던 화면 켜 두기를 다시 건다
@@ -665,13 +1179,31 @@ $('face').onclick = tell;
 clockNow();
 setInterval(clockNow, 1000);
 
-for (const t of document.querySelectorAll('[role=tab]')) {
-  t.onclick = () => {
-    for (const o of document.querySelectorAll('[role=tab]')) o.setAttribute('aria-selected', o === t);
-    $('timer').hidden = t.dataset.show !== 'timer';
-    $('clock').hidden = t.dataset.show !== 'clock';
-  };
+// 케이크 8조각 — 12시부터 시계 방향으로 먹는다(원판이 줄어드는 방향과 같게)
+{
+  const R = 38, at = (a, r) => `${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`;
+  for (let i = 0; i < 8; i++) {
+    const a0 = i * Math.PI / 4, a1 = a0 + Math.PI / 4, [x, y] = at(a0 + Math.PI / 8, 26).split(' ');
+    const g = svg('g', { class: 'slice' });
+    g.append(
+      svg('path', { d: `M0 0L${at(a0, R)}A${R} ${R} 0 0 1 ${at(a1, R)}z`, fill: '#FFC9D9' }),
+      svg('circle', { cx: x, cy: y, r: 5.5, fill: '#fff', 'stroke-width': 1.2 }),
+      svg('circle', { cx: x, cy: +y - 1.5, r: 3.6, fill: '#F0503C', 'stroke-width': 1.2 }),
+    );
+    slices.push(g);
+    $('slices').append(g);
+  }
 }
+
+const TABS = [...document.querySelectorAll('[role=tab]')];
+function showTab(name) {
+  for (const t of TABS) {
+    t.setAttribute('aria-selected', t.dataset.show === name);
+    $(t.dataset.show).hidden = t.dataset.show !== name;
+  }
+  if (name === 'timer') frame(); // 숨어 있던 거북이 길을 다시 잰다
+}
+for (const t of TABS) t.onclick = () => showTab(t.dataset.show);
 
 // 부모 설정
 const MARKS_NOTE = { often: '30·20·15·10·5·3·2·1분 전과 30초·10초 전에 알려 줘요.', few: '5분 전, 1분 전, 10초 전에만 알려 줘요.' };
@@ -685,6 +1217,22 @@ $('buzz').onchange = e => { buzz = e.target.checked; keep('buzz', buzz); if (buz
 for (const r of document.querySelectorAll('input[name=marks]')) {
   r.onchange = () => { marks = r.value; keep('marks', marks); $('marksNote').textContent = MARKS_NOTE[marks]; preload(); };
 }
+document.querySelector(`input[name=theme][value=${theme}]`).checked = true;
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.onchange = () => { theme = r.value; keep('theme', theme); document.body.dataset.theme = theme; frame(); };
+}
+$('stickOn').checked = stickOn;
+$('stickOn').onchange = e => { stickOn = e.target.checked; keep('stickOn', stickOn); showBoard(); };
+press($('clearStars'), {
+  hold: () => {
+    stickers = 0;
+    keep('stickers', 0);
+    showBoard();
+    $('clearStars').textContent = '지웠어요';
+    setTimeout(() => { $('clearStars').textContent = '꾹 눌러 별 지우기'; }, 1500);
+  },
+});
+$('board').onclick = () => $('stickers').showModal();
 
 // 목소리 목록은 voices/voices.json. 처음 여는 사람에게는 녹음 목소리 중 첫째 — 기기 음성이 없어도 나온다.
 fetch('voices/voices.json').then(r => r.json()).then(list => {
@@ -710,6 +1258,7 @@ $('voice').onchange = e => {
 };
 
 tts?.addEventListener('voiceschanged', showHint);
+showBoard();
 showAct();
 setState('idle');
 frame();

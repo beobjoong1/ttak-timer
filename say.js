@@ -18,6 +18,31 @@ export const ACTS = [
   { key: 'play', name: '놀이', min: 15, hi: '놀이 시간이에요', bye: '놀이 시간 끝! 이제 정리해요' },
   { key: 'sleep', name: '잠자리', min: 10, hi: '잠잘 준비할 시간이에요', bye: '이제 잘 시간이에요. 잘 자요' },
 ];
+// 순서판에만 나오는 일 — 따로 타이머를 맞출 일이 드물어 카드 판에는 안 올린다. min 0 = 타이머 없이 "다 했어요"만.
+export const MORE = [
+  { key: 'toilet', name: '화장실', min: 0, hi: '화장실 갈 시간이에요', bye: '화장실 끝! 잘했어요' },
+  { key: 'bag', name: '가방', min: 0, hi: '가방 챙길 시간이에요', bye: '가방 챙기기 끝! 잘했어요' },
+  { key: 'shoes', name: '신발', min: 0, hi: '신발 신을 시간이에요', bye: '신발 신기 끝! 잘했어요' },
+];
+export const STEPS = [...ACTS, ...MORE];
+
+// 순서판 기본값: [일, 분]. 부모가 바꾼다.
+export const ROUTINES = [
+  { key: 'morning', name: '아침 준비', icon: 'sun', steps: [['toilet', 0], ['wash', 5], ['dress', 5], ['meal', 20], ['brush', 2], ['bag', 0]] },
+  { key: 'night', name: '저녁 준비', icon: 'sleep', steps: [['tidy', 5], ['wash', 10], ['brush', 2], ['sleep', 0]] },
+];
+
+// 기다리기 판: 무엇이 끝날 때까지인지 그림으로 보이고, 기다리는 동안 할 일을 아이가 고른다.
+export const WAITS = [
+  { key: 'call', name: '통화', label: '통화 끝날 때까지' },
+  { key: 'cook', name: '요리', label: '요리 끝날 때까지' },
+  { key: 'car', name: '차', label: '도착할 때까지' },
+];
+export const PASTIMES = [
+  { key: 'draw', name: '그림', say: '그림 그리면서 기다려요' },
+  { key: 'book', name: '책', say: '책 보면서 기다려요' },
+  { key: 'song', name: '노래', say: '노래 부르면서 기다려요' },
+];
 
 // 1..99 → 일, 십, 십오, 이십 (분·초를 읽는 한자어 수)
 export function sino(n) {
@@ -35,7 +60,10 @@ export function duration(sec) {
 // 기기 목소리는 같은 조각의 글자를 이어 읽는다 — 그래서 두 목소리가 하는 말이 늘 같다.
 // 조각은 문장 단위로 둔다: "일 분"처럼 짧게 따로 녹음하면 일레븐랩스가 한국어로 못 잡아
 // "Il Bun", "Sí, sí" 처럼 외국어 억양이 됐다(2026-12-15 받아쓰기 실측).
-export const CLIPS = { done: '시간이 다 됐어요!', sharp: '정각이에요', soon: '곧 끝나요', good: '잘했어요!' };
+export const CLIPS = {
+  done: '시간이 다 됐어요!', sharp: '정각이에요', soon: '곧 끝나요', good: '잘했어요!',
+  alldone: '전부 다 했어요! 최고예요', thanks: '기다려 줘서 고마워요!', sticker: '별 하나 붙였어요!',
+};
 for (const s of [30, 10]) CLIPS[`r${s}`] = `${duration(s)} 남았어요`;
 for (let n = 1; n <= 99; n++) CLIPS[`l${n}`] = `${sino(n)} 분 남았어요`;
 for (let n = 1; n <= 5; n++) CLIPS[`c${n}`] = sino(n);
@@ -45,17 +73,21 @@ for (let n = 1; n <= 12; n++) {
   CLIPS[`pm${n}`] = `지금은 오후 ${HOURS[n % 12]} 시`;
 }
 for (let n = 1; n <= 59; n++) CLIPS[`n${n}`] = `${sino(n)} 분이에요`;
-for (const a of ACTS) {
+for (const a of STEPS) {
   CLIPS[`hi_${a.key}`] = a.hi;
   CLIPS[`bye_${a.key}`] = a.bye;
 }
 
+for (const w of WAITS) CLIPS[`w_${w.key}`] = `${w.label} 기다려요`;
+for (const p of PASTIMES) CLIPS[`p_${p.key}`] = p.say;
+
 export const toText = ids => ids.map(id => CLIPS[id]).join(' ');
-const isAct = act => ACTS.some(a => a.key === act);
+const isAct = act => STEPS.some(a => a.key === act);
 const markClip = s => (s % 60 ? `r${s}` : `l${s / 60}`);
 
-// 타이머 길이는 늘 1~99분이다. 활동 카드로 시작하면 무엇을 할 시간인지 먼저 말한다.
-export const startClips = (total, act) => [...(isAct(act) ? [`hi_${act}`] : []), `s${total / 60}`];
+// 타이머 길이는 1~99분, 순서판의 타이머 없는 일은 0. 활동으로 시작하면 무엇을 할 시간인지 먼저 말한다.
+export const startClips = (total, act) => [...(isAct(act) ? [`hi_${act}`] : []), ...(total ? [`s${total / 60}`] : [])];
+export const waitClips = (wait, total) => [`w_${wait}`, `s${total / 60}`];
 export const doneClips = act => [isAct(act) ? `bye_${act}` : 'done'];
 
 // 화면의 남은 초가 바뀔 때마다 부른다. 말할 게 없으면 [].

@@ -1,6 +1,6 @@
 // 인터넷이 되면 늘 새것을 받고, 안 되면 마지막으로 받아 둔 것으로 연다.
 // (캐시를 먼저 보여 주면 고친 내용이 두 번째로 열 때에야 보여서 바꿨다)
-const CACHE = 'ttak-3';
+const CACHE = 'ttak-5';
 const SHELL = ['./', 'say.js', 'voices/voices.json', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
